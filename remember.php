@@ -29,7 +29,7 @@ function aud_log($db,$uid,$uname,$kind,$action,$detail='',$ws=null,$task=null){
 if(empty($_SESSION['uid'])&&!empty($_COOKIE['tf_rm'])&&strpos($_COOKIE['tf_rm'],':')!==false){
   try{
     [$u,$t]=explode(':',$_COOKIE['tf_rm'],2);
-    $q=$db->prepare("SELECT r.user_id FROM remember_tokens r JOIN users u ON u.id=r.user_id WHERE r.user_id=? AND r.token_hash=? AND r.expires>NOW()");
+    $q=$db->prepare("SELECT r.user_id FROM remember_tokens r JOIN users u ON u.id=r.user_id WHERE COALESCE(u.active,1)=1 AND r.user_id=? AND r.token_hash=? AND r.expires>NOW()");
     $q->execute([(int)$u,hash('sha256',$t)]);
     if($id=$q->fetchColumn()){session_regenerate_id(true);$_SESSION['uid']=(int)$id;$nq=$db->prepare("SELECT username FROM users WHERE id=?");$nq->execute([(int)$id]);aud_log($db,(int)$id,(string)$nq->fetchColumn(),'login','auto_login','Signed in with Keep me signed in');}
   }catch(Throwable $e){}

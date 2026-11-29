@@ -1,5 +1,5 @@
 <?php
-const BUILD=332;
+const BUILD=333;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -573,9 +573,10 @@ if(($_GET['a']??'')==='ext_login'){
   if($lid===''||$pw===''||mb_strlen($lid)>120||strlen($pw)>200)ak_fail(400,'user_id and password are required');
   $ip=mb_substr(trim((string)($_SERVER['HTTP_CF_CONNECTING_IP']??($_SERVER['REMOTE_ADDR']??''))),0,45);$k2=hash('sha256','ip|'.$ip); // only the IP is locked, a user is never locked out
   if(el_locked($db,$k2)){header('Retry-After: 900');ak_fail(429,'Too many wrong tries. Try again in 15 minutes.');}
-  $s=$db->prepare("SELECT id,name,role,pass_hash,(username=?) AS exact FROM users WHERE username=? OR (email<>'' AND LOWER(email)=LOWER(?)) ORDER BY (username=?) DESC LIMIT 2");$s->execute([$lid,$lid,$lid,$lid]);$rows=$s->fetchAll();
+  $s=$db->prepare("SELECT id,name,role,pass_hash,COALESCE(active,1) AS active,(username=?) AS exact FROM users WHERE username=? OR (email<>'' AND LOWER(email)=LOWER(?)) ORDER BY (username=?) DESC LIMIT 2");$s->execute([$lid,$lid,$lid,$lid]);$rows=$s->fetchAll();
   $u=$rows?$rows[0]:false;if($u&&count($rows)>1&&!(int)$u['exact'])$u=false;
   $okp=password_verify($pw,$u?$u['pass_hash']:password_hash('x',PASSWORD_DEFAULT)); // same work whether or not the user exists
+  if($u&&$okp&&!(int)$u['active'])ak_fail(403,'This account is deactivated');
   if(!$u||!$okp){el_fail($db,$k2,20);usleep(400000);aud_log($db,$u?(int)$u['id']:0,mb_substr($lid,0,60),'fail','ext_login_failed','Wrong ID or password (API)');ak_fail(401,'Wrong user ID or password');}
   $tok=bin2hex(random_bytes(32));
   $db->prepare("INSERT INTO ext_tokens(user_id,token_hash,created_at,expires_at) VALUES(?,?,NOW(),DATE_ADD(NOW(),INTERVAL 30 DAY))")->execute([(int)$u['id'],hash('sha256',$tok)]);
@@ -605,8 +606,8 @@ if(($_GET['a']??'')==='msg_file'){
 if(($_SERVER['HTTP_X_REQUESTED_WITH']??'')!=='fetch'){http_response_code(400);out(['error'=>'bad request']);}
 $in=isset($_POST['j'])?(json_decode((string)$_POST['j'],true)?:[]):(json_decode(file_get_contents('php://input'),true)?:[]);
 $a=$_GET['a']??'';$uid=(int)$_SESSION['uid'];
-$q=$db->prepare("SELECT id,name,username,role FROM users WHERE id=?");$q->execute([$uid]);$me=$q->fetch();
-if(!$me){session_destroy();http_response_code(401);out(['error'=>'auth']);}
+$q=$db->prepare("SELECT id,name,username,role,COALESCE(active,1) AS active FROM users WHERE id=?");$q->execute([$uid]);$me=$q->fetch();
+if(!$me||!(int)$me['active']){session_destroy();http_response_code(401);out(['error'=>'auth']);}
 if($me['role']==='guest'&&preg_match('/^(msg_|chat_)/',$a))out(['error'=>'Chat is not available for guest accounts. You can add messages on tasks.']);
 const WORK_H=8.0;
 // Overtime is automatic: all of Saturday/Sunday, and anything beyond 8 hours on a weekday.
@@ -671,7 +672,7 @@ function wiki_seed_run($db,$uid){
   return ['n'=>$n,'err'=>''];
 }
 function ensure_schema($db){
-  if(!empty($_SESSION['schema_v44']))return;
+  if(!empty($_SESSION['schema_v45']))return;
   $db->exec("CREATE TABLE IF NOT EXISTS custom_cols(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(60) NOT NULL,ctype VARCHAR(10) NOT NULL DEFAULT 'text',options TEXT NULL,sort_no INT NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   if(!$db->query("SHOW COLUMNS FROM tasks LIKE 'extra'")->fetch())$db->exec("ALTER TABLE tasks ADD extra MEDIUMTEXT NULL");
   $db->exec("CREATE TABLE IF NOT EXISTS workspaces(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(80) NOT NULL,sort_no INT NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -738,7 +739,8 @@ function ensure_schema($db){
   if(!$db->query("SHOW COLUMNS FROM workspaces LIKE 'all_ot'")->fetch()){$db->exec("ALTER TABLE workspaces ADD all_ot TINYINT NOT NULL DEFAULT 0");$db->exec("UPDATE workspaces SET all_ot=1 WHERE name REGEXP 'DMC|Dynamic Modular'");} // every hour logged in this company counts as overtime; DMC starts switched on
   $db->exec("CREATE TABLE IF NOT EXISTS user_profile(user_id INT PRIMARY KEY,phone VARCHAR(60) NOT NULL DEFAULT '',designation VARCHAR(100) NOT NULL DEFAULT '',joined DATE NULL,notes TEXT NULL,currency VARCHAR(8) NOT NULL DEFAULT 'BDT',ot_div DECIMAL(8,2) NOT NULL DEFAULT 208,ot_mult DECIMAL(6,2) NOT NULL DEFAULT 1) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $db->exec("CREATE TABLE IF NOT EXISTS user_salary(id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,eff_date DATE NOT NULL,amount DECIMAL(12,2) NOT NULL,note VARCHAR(255) NOT NULL DEFAULT '',created_by INT NULL,created_at DATETIME NOT NULL,KEY u(user_id,eff_date)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  $_SESSION['schema_v44']=1;
+  if(!$db->query("SHOW COLUMNS FROM users LIKE 'active'")->fetch())$db->exec("ALTER TABLE users ADD active TINYINT NOT NULL DEFAULT 1");
+  $_SESSION['schema_v45']=1;
 }
 try{ensure_schema($db);}catch(Throwable $e){out(['error'=>'Database upgrade failed: '.$e->getMessage()]);}
 $q=$db->prepare("SELECT pref_view FROM users WHERE id=?");$q->execute([$uid]);$pv=$q->fetchColumn();$me['pref_view']=in_array($pv,['board','gantt'],true)?$pv:'list';
@@ -1127,7 +1129,7 @@ case 'list':
   }
   if($me['role']==='admin'){
     $res['drq']=(int)$db->query("SELECT COUNT(*) FROM delete_requests WHERE status='pending'")->fetchColumn();
-    $res['allUsers']=$db->query("SELECT id,name,username,email,role FROM users ORDER BY name")->fetchAll();
+    $res['allUsers']=$db->query("SELECT id,name,username,email,role,COALESCE(active,1) AS active FROM users ORDER BY name")->fetchAll();
     $acc=[];foreach($db->query("SELECT ws_id,user_id,level FROM ws_users")->fetchAll() as $r)$acc[$r['ws_id']][$r['user_id']]=$r['level'];
     $res['access']=(object)$acc;
   }
@@ -1696,6 +1698,10 @@ case 'user_role':
   $db->prepare("UPDATE users SET role=? WHERE id=?")->execute([$r,$id]);
   if($r==='guest'){$db->prepare("UPDATE ws_users SET level='view' WHERE user_id=?")->execute([$id]);}
   out(['ok'=>1]);
+case 'user_active': // admin: switch a user on or off (off = cannot sign in, signed out at once, data kept)
+  admin();$id=(int)($in['id']??0);$on=!empty($in['on'])?1:0;if($id===$uid&&!$on)out(['error'=>'You cannot deactivate yourself']);
+  $db->prepare("UPDATE users SET active=? WHERE id=?")->execute([$on,$id]);if(!$on){try{$db->prepare("DELETE FROM remember_tokens WHERE user_id=?")->execute([$id]);$db->prepare("DELETE FROM ext_tokens WHERE user_id=?")->execute([$id]);}catch(Throwable $e){}}
+  aud_log($db,$uid,(string)$me['username'],'admin',$on?'user_activated':'user_deactivated','User #'.$id);out(['ok'=>1]);
 case 'user_del':
   admin();$id=(int)($in['id']??0);if($id===$uid)out(['error'=>'You cannot remove yourself']);
   $db->prepare("UPDATE tasks SET assigned_to=NULL WHERE assigned_to=?")->execute([$id]);$db->prepare("DELETE FROM task_assignees WHERE user_id=?")->execute([$id]);

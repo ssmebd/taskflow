@@ -2361,10 +2361,10 @@ $("#acsave").onclick=async()=>{try{
   for(const w of wss)await api("ws_access",{id:w.id,users:by[w.id]});
   await load(true);alert("Access saved.");renderAcc()}catch(e){alert(e.message)}};
 function renderUsers(){
-  $("#tlist").innerHTML=allUsers.map(u=>`<div class="urow"><span><b>${esc(u.name)}</b>${u.role==="guest"?' <small style="color:var(--mut)">· Guest</small>':""}${u.email?`<br><small style="color:var(--mut)" title="${ea(u.email)}">${esc(u.email)}</small>`:""}</span><span>${esc(u.username||"")}</span>
+  $("#tlist").innerHTML=allUsers.map(u=>`<div class="urow"${+u.active?"":' style="opacity:.55"'}><span><b>${esc(u.name)}</b>${+u.active?"":' <small style="color:#dc2626">· Deactivated</small>'}${u.role==="guest"?' <small style="color:var(--mut)">· Guest</small>':""}${u.email?`<br><small style="color:var(--mut)" title="${ea(u.email)}">${esc(u.email)}</small>`:""}</span><span>${esc(u.username||"")}</span>
    <span class="pw"><input type="password" data-np="${u.id}" placeholder="•••••••• (new password)" autocomplete="new-password"><button type="button" class="eye" title="Show / hide">👁</button></span>
    <select data-role="${u.id}"${u.id==me.id?" disabled":""}><option value="member"${u.role!=="admin"&&u.role!=="guest"&&u.role!=="userplus"?" selected":""}>Member</option><option value="userplus"${u.role==="userplus"?" selected":""}>User+</option><option value="guest"${u.role==="guest"?" selected":""}>Guest (view only)</option><option value="admin"${u.role==="admin"?" selected":""}>Admin</option></select>
-   <span style="display:flex;gap:4px"><button data-pf="${u.id}" title="Open this person's page: details, salary, overtime">👤</button><button data-ed="${u.id}" title="Edit name, username and email">✎</button><button data-pw="${u.id}" title="Type a new password in the box, then press this">Reset password</button>${u.id==me.id?"":`<button data-rm="${u.id}" title="Remove user">✕</button>`}</span></div>`).join("");
+   <span style="display:flex;gap:4px">${u.id==me.id?"":`<button data-uact="${u.id}" data-on="${+u.active?0:1}" title="${+u.active?"Deactivate: this person can no longer sign in":"Activate this person again"}">${+u.active?"⏸ Deactivate":"▶ Activate"}</button>`}<button data-pf="${u.id}" title="Open this person's page: details, salary, overtime">👤</button><button data-ed="${u.id}" title="Edit name, username and email">✎</button><button data-pw="${u.id}" title="Type a new password in the box, then press this">Reset password</button>${u.id==me.id?"":`<button data-rm="${u.id}" title="Remove user">✕</button>`}</span></div>`).join("");
 }
 const LGA={login:"Signed in",auto_login:"Signed in (kept)",logout:"Signed out",login_failed:"Failed sign-in",open_company:"Opened company",save:"Task",field:"Task edit",delete:"Deleted task(s)",dup:"Duplicated task(s)",co_set:"Changed people on task",task_move:"Moved task(s)",task_order:"Reordered tasks",tl_add:"Logged hours",tl_del:"Deleted hours entry",tl_rev:"Changed Rev on hours",cm_add:"Wrote a message",cm_del:"Deleted a message",user_add:"Added user",user_edit:"Edited user",user_pass:"Reset a password",user_role:"Changed user type",user_del:"Removed user",ws_access:"Changed access",ws_add:"Added company",ws_del:"Removed company",ws_rename:"Renamed company",dr_act:"Approval decision"};
 const lgUA=u=>{u=u||"";const b=/Edg\//.test(u)?"Edge":/Chrome\//.test(u)?"Chrome":/Firefox\//.test(u)?"Firefox":/Safari\//.test(u)?"Safari":"Browser",o=/Android/.test(u)?"Android":/iPhone|iPad/.test(u)?"iOS":/Windows/.test(u)?"Windows":/Mac OS/.test(u)?"Mac":/Linux/.test(u)?"Linux":"";return b+(o?" · "+o:"")};
@@ -2593,6 +2593,7 @@ $("#ta").onclick=async()=>{
 };
 $("#tlist").addEventListener("click",async e=>{
   try{
+    if(e.target.dataset.uact){const on=+e.target.dataset.on;if(on||confirm("Deactivate this user? They are signed out and cannot sign in until you activate them again. Their data is kept.")){await api("user_active",{id:e.target.dataset.uact,on});await load(true);renderUsers()}return}
     if(e.target.dataset.rm&&confirm("Remove this user? Their tasks become unassigned.")){await api("user_del",{id:e.target.dataset.rm});await load(true);renderUsers()}
     if(e.target.dataset.pf){pfOpen(+e.target.dataset.pf);return}
     if(e.target.dataset.ed){const u=allUsers.find(x=>x.id==e.target.dataset.ed);if(u){edId=u.id;$("#een").value=u.name||"";$("#eeu").value=u.username||"";$("#eee").value=u.email||"";$("#uedlg").showModal()}return}
@@ -2661,7 +2662,7 @@ $("#tlist").addEventListener("change",async e=>{if(!e.target.dataset.role)return
  let tries=0;const kick=()=>{if(me&&me.role){if(me.role!=="guest")open();return}if(++tries<40)setTimeout(kick,500)};setTimeout(kick,1200);
 })();
 load(true);
-const BUILD=332;
+const BUILD=333;
 $("#bld").textContent="Build "+BUILD;$("#bld").onclick=()=>location.reload();$("#ubl").textContent="↻ Build "+BUILD;$("#ubl").onclick=e=>{e.preventDefault();location.reload()};
 function chkBuild(b){const e=$("#bld"),u=$("#ubl");if(u){if(b&&+b!==BUILD){u.textContent="↻ Build "+b+" ready · tap to update";u.style.background="#fff4d6";u.style.color="#7a5200"}else{u.textContent="↻ Build "+BUILD;u.style.background="";u.style.color=""}}if(b&&+b!==BUILD){e.textContent="↻ Build "+b+" ready · tap to update";e.style.background="#fff4d6";e.style.color="#7a5200";e.style.opacity=1}else{e.textContent="Build "+BUILD;e.style.background="";e.style.color="";e.style.opacity=.8}}
 function setLive(ok){const l=$("#live");l.innerHTML=`<span style="color:${ok?"#22c55e":"#9ca3af"};text-shadow:${ok?"0 0 6px #22c55e":"none"}">●</span> ${ok?"Live":"Offline"}`;l.style.color=""}

@@ -92,9 +92,10 @@ $err='';
 if($_SERVER['REQUEST_METHOD']==='POST'){
   $lid=trim($_POST['username']??'');
   // Sign in with the username or the email address saved in the user's details.
-  $s=$db->prepare("SELECT id,pass_hash,(username=?) AS exact FROM users WHERE username=? OR (email<>'' AND LOWER(email)=LOWER(?)) ORDER BY (username=?) DESC LIMIT 2");$s->execute([$lid,$lid,$lid,$lid]);$rows=$s->fetchAll();
+  $s=$db->prepare("SELECT id,pass_hash,COALESCE(active,1) AS active,(username=?) AS exact FROM users WHERE username=? OR (email<>'' AND LOWER(email)=LOWER(?)) ORDER BY (username=?) DESC LIMIT 2");$s->execute([$lid,$lid,$lid,$lid]);$rows=$s->fetchAll();
   $u=$rows?$rows[0]:false;if($u&&count($rows)>1&&!(int)$u['exact'])$u=false;
-  if($u&&password_verify($_POST['password']??'',$u['pass_hash'])){session_regenerate_id(true);$_SESSION['uid']=$u['id'];if(!empty($_POST['keep']))rm_issue($db,(int)$u['id']);aud_log($db,(int)$u['id'],trim($_POST['username']??''),'login','login','Signed in');header('Location: '.((($_GET['next']??'')==='chat')?'chat.php':'index.php'));exit;}
+  if($u&&!(int)$u['active']&&password_verify($_POST['password']??'',$u['pass_hash'])){aud_log($db,(int)$u['id'],$lid,'fail','login_failed','Account is deactivated');sleep(1);$err='This account is deactivated. Please contact the admin.';}
+  elseif($u&&password_verify($_POST['password']??'',$u['pass_hash'])){session_regenerate_id(true);$_SESSION['uid']=$u['id'];if(!empty($_POST['keep']))rm_issue($db,(int)$u['id']);aud_log($db,(int)$u['id'],trim($_POST['username']??''),'login','login','Signed in');header('Location: '.((($_GET['next']??'')==='chat')?'chat.php':'index.php'));exit;}
   aud_log($db,$u?(int)$u['id']:0,trim($_POST['username']??''),'fail','login_failed',$u?'Wrong password':'Unknown username');
   sleep(1);$err='Wrong username or password.';
 }
