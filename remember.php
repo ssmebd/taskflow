@@ -26,6 +26,8 @@ function aud_log($db,$uid,$uname,$kind,$action,$detail='',$ws=null,$task=null){
     if(mt_rand(1,100)===1)$db->exec("DELETE FROM audit_log WHERE created_at<DATE_SUB(NOW(),INTERVAL 90 DAY)");
   }catch(Throwable $e){}
 }
+// the users.active column must exist before anything reads it (sign-in, session check, API)
+try{if(!$db->query("SHOW COLUMNS FROM users LIKE 'active'")->fetch())$db->exec("ALTER TABLE users ADD active TINYINT NOT NULL DEFAULT 1");}catch(Throwable $e){}
 if(empty($_SESSION['uid'])&&!empty($_COOKIE['tf_rm'])&&strpos($_COOKIE['tf_rm'],':')!==false){
   try{
     [$u,$t]=explode(':',$_COOKIE['tf_rm'],2);
