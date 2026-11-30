@@ -1,5 +1,5 @@
 <?php
-const BUILD=340;
+const BUILD=341;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -330,6 +330,7 @@ function sr_assets($db,$ws,$mode,$nobox=false){
   $sel=" FROM workspaces ".($ws?"WHERE id IN(".implode(',',$ws).") ":"")."ORDER BY sort_no,name";
   try{$q=$db->query("SELECT id,name,COALESCE(logo,'') AS logo,COALESCE(rlogo,'') AS rlogo".$sel);}catch(Throwable $e){$q=$db->query("SELECT id,name,COALESCE(logo,'') AS logo,'' AS rlogo".$sel);}$L=[];
   foreach($q->fetchAll() as $w){$o['names'][]=$w['name'];
+    if($w['rlogo']===''&&preg_match('/allshelter\s*usa/i',$w['name'])&&is_file(__DIR__.'/rlogo_asusa.png'))$w['rlogo']='data:image/png;base64,'.base64_encode(file_get_contents(__DIR__.'/rlogo_asusa.png'));
     if(preg_match('#^data:(image/png);base64,(.+)$#',$w['rlogo'],$m)&&strlen($m[2])<500000&&count($L)<3)$L[]=[$w['name'],'image/png',$m[2],$m[2]]; // report logo made for the dark header: used as it is, no white box
     elseif(preg_match('#^data:(image/(?:png|jpeg));base64,(.+)$#',$w['logo'],$m)&&strlen($m[2])<500000&&count($L)<3)$L[]=[$w['name'],$m[1],$m[2],sr_whiten($m[2])];}
   if(count($o['names'])>3)$L=[];
