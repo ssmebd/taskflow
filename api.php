@@ -1,5 +1,5 @@
 <?php
-const BUILD=347;
+const BUILD=348;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -261,17 +261,17 @@ function sr_now(){$tz=new DateTimeZone('Asia/Dhaka');return new DateTime('now',$
 function sr_ids($v){return array_values(array_unique(array_filter(array_map('intval',is_array($v)?$v:explode(',',(string)$v)))));}
 function sr_gid($r){return (int)$r['top_id']?:-1;}
 function sr_ahead($v){$v=(int)$v;return $v<1?3:min(60,$v);}
-function sr_order($v){$ok=['done','going','soon'];$o=[];foreach((is_array($v)?$v:explode('|',(string)$v)) as $x){$x=strtolower(trim((string)$x));if(in_array($x,$ok,true)&&!in_array($x,$o,true))$o[]=$x;}foreach($ok as $x)if(!in_array($x,$o,true))$o[]=$x;return $o;}
+function sr_order($v){$ok=['done','going','other'];$o=[];foreach((is_array($v)?$v:explode('|',(string)$v)) as $x){$x=strtolower(trim((string)$x));if($x==='soon')$x='other';if(in_array($x,$ok,true)&&!in_array($x,$o,true))$o[]=$x;}foreach($ok as $x)if(!in_array($x,$o,true))$o[]=$x;return $o;}
 function sr_off($v,$lo,$hi){if($v===null||$v===''||!is_numeric($v))return null;return max($lo,min($hi,(int)$v));}
 function sr_xmap($v){ // status name (lower case) => going | done | other | hide ; also reads the older '|' list (= other)
   if(is_string($v)){$t=trim($v);if($t!==''&&$t[0]==='{')$v=json_decode($t,true);elseif($t!=='')$v=array_fill_keys(explode('|',$t),'other');else $v=[];}
-  $o=[];foreach(is_array($v)?$v:[] as $k=>$s){$k=mb_strtolower(mb_substr(trim((string)$k),0,40));if($k!==''&&in_array($s,['going','done','soon','other','hide'],true))$o[$k]=$s;}return array_slice($o,0,40,true);}
+  $o=[];foreach(is_array($v)?$v:[] as $k=>$s){$k=mb_strtolower(mb_substr(trim((string)$k),0,40));if($s==='soon')$s='other';if($k!==''&&in_array($s,['going','done','other','hide'],true))$o[$k]=$s;}return array_slice($o,0,40,true);}
 function sr_xst($v){$m=sr_xmap($v);return $m?json_encode($m,JSON_UNESCAPED_UNICODE):'';}
 function sr_status_list($db){ // every status name with the section it lands in when not changed
   $o=[];foreach($db->query("SELECT DISTINCT name,skey FROM statuses ORDER BY name")->fetchAll() as $r){$n=trim((string)$r['name']);if($n===''||isset($o[mb_strtolower($n)]))continue;
-    $d=$r['skey']==='done'?(preg_match('/^not[\s_-]*needed$/i',$n)?'hide':'done'):(($r['skey']==='progress'||$r['skey']==='review'||preg_match('/progress|ongoing|working|review/i',$n))?'going':(preg_match('/hold|cancel/i',$n)?'hide':'soon'));
+    $d=$r['skey']==='done'?(preg_match('/^not[\s_-]*needed$/i',$n)?'hide':'done'):(($r['skey']==='progress'||$r['skey']==='review'||preg_match('/progress|ongoing|working|review/i',$n))?'going':'hide');
     $o[mb_strtolower($n)]=['name'=>$n,'def'=>$d];}return array_values($o);}
-function sr_data($db,$ws=[],$exg=[],$ext=[],$ahead=3,$order=[],$rf=null,$rt=null,$mode='',$xst=[]){
+function sr_data($db,$ws=[],$exg=[],$ext=[],$ahead=3,$order=[],$rf=null,$rt=null,$mode='',$xst=[],$withsoon=false){
   $xmap=sr_xmap($xst);$xl=array_keys(array_filter($xmap,fn($s)=>$s==='other'));
   $now=sr_now();$today=$now->format('Y-m-d');$mon=date('Y-m-d',strtotime($today.' -'.((int)$now->format('N')-1).' day'));$sun=date('Y-m-d',strtotime($mon.' +6 day'));$ahead=sr_ahead($ahead);$rf=sr_off($rf,-28,14);$rt=sr_off($rt,-28,14);$custom=($rf!==null&&$rt!==null);
   if($mode==='twn'){$custom=true;$sun=date('Y-m-d',strtotime($mon.' +13 day'));$ahead=sr_ahead(max(1,(int)round((strtotime($sun)-strtotime($today))/86400)));$nx=$sun;}
@@ -290,7 +290,7 @@ function sr_data($db,$ws=[],$exg=[],$ext=[],$ahead=3,$order=[],$rf=null,$rt=null
       if($r['when']>=$mon&&$r['when']<=$sun)$sec='done';
     }elseif($mp==='going'||($mp===''&&($r['status']==='progress'||$r['status']==='review'||preg_match('/progress|ongoing|working|review/i',$nm)))){$sec='going';}
     elseif($mp==='other'){$sec='other';}
-    elseif(($mp==='soon'||!preg_match('/hold|cancel/i',$nm))&&$r['start_date']&&$r['start_date']>=($custom&&$mon>$today?$mon:$today)&&$r['start_date']<=$nx){$sec='soon';}
+    elseif($withsoon&&!preg_match('/hold|cancel/i',$nm)&&$r['start_date']&&$r['start_date']>=($custom&&$mon>$today?$mon:$today)&&$r['start_date']<=$nx){$sec='soon';}
     if($sec==='')continue;
     $d['tree'][]=['id'=>(int)$r['id'],'ws_id'=>(int)$r['ws_id'],'company'=>$r['company'],'gid'=>sr_gid($r),'grp'=>$r['grp'],'title'=>$r['title'],'order_no'=>$r['order_no'],'sec'=>$sec];
     if(in_array(sr_gid($r),$exg,true)||(!(int)$r['top_id']&&in_array(-(1000+(int)$r['ws_id']),$exg,true))||in_array((int)$r['id'],$ext,true))continue;
@@ -356,11 +356,11 @@ function sr_assets($db,$ws,$mode,$nobox=false){
 function sr_html($d,$title='Task status report',$as=null){
   $e=fn($s)=>htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8');$fd=fn($s)=>($s&&$s!=='0000-00-00')?date('D j M',strtotime($s)):'';
   $as=$as?:['tf'=>'','co'=>[],'names'=>[]];$F="font-family:'Segoe UI',Arial,Helvetica,sans-serif;";
-  $nd=count($d['done']);$ng=count($d['going']);$ns=count($d['soon']);$tot=$nd+$ng+$ns;$ah=sr_ahead($d['ahead']??3);$cu=!empty($d['custom']);$ahT=$cu?'the period':($ah===1?'the next day':'the next '.$ah.' days');$doneT=$cu?'Completed in this period':'Completed this week';$soonT=$cu?'Starting by '.date('j M',strtotime($d['next'])):'Starting in '.$ahT;$ord=$d['order']??[];
+  $nd=count($d['done']);$ng=count($d['going']);$ns=count($d['other']);$tot=$nd+$ng+$ns;$ah=sr_ahead($d['ahead']??3);$cu=!empty($d['custom']);$ahT=$cu?'the period':($ah===1?'the next day':'the next '.$ah.' days');$doneT=$cu?'Completed in this period':'Completed this week';$soonT=$cu?'Starting by '.date('j M',strtotime($d['next'])):'Starting in '.$ahT;$ord=$d['order']??[];
   $pal=['#2563eb','#0891b2','#16a34a','#d97706','#9333ea','#dc2626','#0d9488','#db2777'];
   $av=function($n)use($e,$pal){$n=trim((string)$n);if($n==='')return '<span style="color:#94a3b8">Unassigned</span>';$w=preg_split('/\s+/',$n);$in=strtoupper(mb_substr($w[0],0,1).(isset($w[1])?mb_substr($w[count($w)-1],0,1):''));$c=$pal[crc32($n)%count($pal)];
     return '<table role="presentation" cellspacing="0" cellpadding="0"><tr><td width="22" height="22" bgcolor="'.$c.'" align="center" valign="middle" style="font-family:Arial,sans-serif;width:22px;height:22px;background:'.$c.';color:#ffffff;font-size:10px;font-weight:700;border-radius:11px;text-align:center;white-space:nowrap">'.$e($in).'</td><td width="6">&nbsp;</td><td valign="middle" style="font-family:Arial,sans-serif;font-size:12px;color:#334155;white-space:nowrap">'.$e($n).'</td></tr></table>';};
-  $multi=count(array_unique(array_map(fn($r)=>$r['company'],array_merge($d['done'],$d['going'],$d['soon']))))>1;
+  $multi=count(array_unique(array_map(fn($r)=>$r['company'],array_merge($d['done'],$d['going'],$d['other']))))>1;
   $logos='';foreach($as['co'] as $c)$logos.='<img src="'.$e($c[0]).'" alt="'.$e($c[1]).'" height="'.(int)($c[2]??58).'" style="height:'.(int)($c[2]??58).'px;max-width:230px;display:inline-block;vertical-align:middle;margin-right:14px;border:0">';
   if($logos==='')$logos='<span style="'.$F.'font-size:14px;font-weight:700;color:#0f2a5c">'.$e(implode('  ·  ',array_slice($as['names'],0,3))).(count($as['names'])>3?' +'.(count($as['names'])-3):'').'</span>';
   $tfimg=$as['tf']?'<img src="'.$e($as['tf']).'" alt="TaskFlow" width="34" height="34" style="width:34px;height:34px;border-radius:9px;display:block;border:0">':'';
@@ -377,9 +377,9 @@ function sr_html($d,$title='Task status report',$as=null){
   // KPI
   $bk=function($rows)use($e){$t=[];foreach(sr_types($rows) as $k=>$v)$t[]=$e($k).' <b>'.count($v).'</b>';return $t?implode(' &nbsp;·&nbsp; ',$t):'&nbsp;';};
   $k=function($n,$l,$c,$bg,$rows)use($F,$bk){return '<td width="33%" valign="top" style="padding:0 5px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:'.$bg.';border-radius:10px;border-top:3px solid '.$c.'"><tr><td align="center" style="'.$F.'padding:12px 4px"><div style="font-size:34px;font-weight:800;color:'.$c.';line-height:1">'.$n.'</div><div style="font-size:11px;color:#475569;margin-top:5px;font-weight:600">'.$l.'</div><div style="font-size:10px;color:#64748b;margin-top:4px;line-height:1.4">'.$bk($rows).'</div></td></tr></table></td>';};
-  $kp=['done'=>$k($nd,$doneT,'#16a34a','#f0fdf4',$d['done']),'going'=>$k($ng,'Ongoing now','#2563eb','#eff6ff',$d['going']),'soon'=>$k($ns,$cu?$soonT:'Starting in '.($ah===1?'1 day':$ah.' days'),'#d97706','#fffbeb',$d['soon'])];$o.='<tr><td style="padding:12px 21px 4px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>'.implode('',array_map(fn($x)=>$kp[$x],$ord)).'</tr></table></td></tr>';
+  $kp=['done'=>$k($nd,$doneT,'#16a34a','#f0fdf4',$d['done']),'going'=>$k($ng,'Ongoing now','#2563eb','#eff6ff',$d['going']),'other'=>$k($ns,'Other tasks','#7c3aed','#f5f3ff',$d['other'])];$o.='<tr><td style="padding:12px 21px 4px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>'.implode('',array_map(fn($x)=>$kp[$x],$ord)).'</tr></table></td></tr>';
   if($tot>0){$p=fn($n)=>max(0,(int)round($n*100/$tot));
-    $pb=['done'=>$nd?'<td width="'.$p($nd).'%" height="8" bgcolor="#22c55e" style="height:8px;line-height:8px;font-size:0">&nbsp;</td>':'','going'=>$ng?'<td width="'.$p($ng).'%" height="8" bgcolor="#3b82f6" style="height:8px;line-height:8px;font-size:0">&nbsp;</td>':'','soon'=>$ns?'<td width="'.$p($ns).'%" height="8" bgcolor="#f59e0b" style="height:8px;line-height:8px;font-size:0">&nbsp;</td>':''];
+    $pb=['done'=>$nd?'<td width="'.$p($nd).'%" height="8" bgcolor="#22c55e" style="height:8px;line-height:8px;font-size:0">&nbsp;</td>':'','going'=>$ng?'<td width="'.$p($ng).'%" height="8" bgcolor="#3b82f6" style="height:8px;line-height:8px;font-size:0">&nbsp;</td>':'','other'=>$ns?'<td width="'.$p($ns).'%" height="8" bgcolor="#8b5cf6" style="height:8px;line-height:8px;font-size:0">&nbsp;</td>':''];
     $o.='<tr><td style="padding:10px 26px 2px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-radius:6px;overflow:hidden"><tr>'.implode('',array_map(fn($x)=>$pb[$x],$ord)).'</tr></table></td></tr>';}
   // sections
   $sec=function($name,$sub,$col,$rows,$mode)use($e,$F,$fd,$av,$multi){
@@ -399,9 +399,8 @@ function sr_html($d,$title='Task status report',$as=null){
         .'<td bgcolor="'.$bg.'" width="150" style="'.$F.'background:'.$bg.';padding:10px 8px;border-bottom:1px solid #eef2f7;font-size:12px;color:#334155" valign="middle">'.$av($r['person']).'</td>'
         .'<td bgcolor="'.$bg.'" width="190" align="right" style="'.$F.'background:'.$bg.';padding:10px 12px;border-bottom:1px solid #eef2f7;font-size:12px;color:#334155;white-space:nowrap" valign="middle">'.$dt.'</td></tr>';}}
     return $h.'</table></td></tr>';};
-  $sc=['done'=>fn()=>$sec($doneT,$cu?'Delivered between '.$fd($d['from']).' and '.$fd($d['to']):'Delivered since Monday','#16a34a',$d['done'],'done'),'going'=>fn()=>$sec('Ongoing','Work in progress and in review right now','#2563eb',$d['going'],'going'),'soon'=>fn()=>$sec($soonT,'Scheduled to kick off by '.$fd($d['next']),'#d97706',$d['soon'],'soon')];
+  $sc=['done'=>fn()=>$sec($doneT,$cu?'Delivered between '.$fd($d['from']).' and '.$fd($d['to']):'Delivered since Monday','#16a34a',$d['done'],'done'),'going'=>fn()=>$sec('Ongoing','Work in progress and in review right now','#2563eb',$d['going'],'going'),'other'=>fn()=>$sec('Other tasks',$d['xst']?'Tasks with status: '.implode(', ',array_map(fn($x)=>ucwords($x),$d['xst'])):'Choose which statuses appear here in the report settings','#7c3aed',$d['other'],'other')];
   foreach($ord as $x)$o.=$sc[$x]();
-  if(!empty($d['xst']))$o.=$sec('Other tasks','Tasks with status: '.implode(', ',array_map(fn($x)=>ucwords($x),$d['xst'])),'#7c3aed',$d['other'],'other');
   // footer
   $o.='<tr><td style="height:26px;font-size:0;line-height:0">&nbsp;</td></tr><tr><td bgcolor="#0f2a5c" style="background:#0f2a5c;'.$F.'padding:18px 26px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>'
     .($tfimg?'<td width="40" valign="middle"><img src="'.$e($as['tf']).'" alt="" width="30" height="30" style="width:30px;height:30px;border-radius:8px;display:block;border:0"></td>':'')
@@ -468,7 +467,7 @@ function sr_send($db,$s){
   $ws=array_filter(array_map('intval',explode(',',(string)$s['ws_ids'])));$d=sr_data($db,$ws,$s['excl_g']??'',$s['excl_t']??'',$s['ahead']??3,$s['grp_order']??'',$s['rng_from']??null,$s['rng_to']??null,$s['rng_mode']??'',$s['xst']??'');
   $title=($s['name']!==''?$s['name']:'Task status report');$as=sr_assets($db,$ws,'cid',!empty($s['logo_nobox']));$as['nobox']=!empty($s['logo_nobox']);$html='<!doctype html><html><body style="margin:0;padding:0;background:#eef2f7">'.sr_html($d,$title,$as).'</body></html>';$htmlPlain='<!doctype html><html><body style="margin:0;padding:0;background:#eef2f7">'.sr_html($d,$title,['tf'=>'','co'=>[],'names'=>$as['names']]).'</body></html>';
   $txt=$title."\nWeek ".$d['from'].' to '.$d['to']."\n\n";
-  $tx=['done'=>[!empty($d['custom'])?'COMPLETED IN THIS PERIOD':'COMPLETED THIS WEEK','done'],'going'=>['ONGOING','going'],'soon'=>[!empty($d['custom'])?'STARTING BY '.strtoupper(date('j M',strtotime($d['next']))):'STARTING IN '.strtoupper(($d['ahead']??3)===1?'THE NEXT DAY':'THE NEXT '.($d['ahead']??3).' DAYS'),'soon']];foreach(array_map(fn($x)=>$tx[$x],$d['order']??['done','going','soon']) as $g){$txt.=$g[0].' ('.count($d[$g[1]]).")\n";foreach($d[$g[1]] as $r)$txt.='- '.trim(($r['order_no']?$r['order_no'].' ':'').$r['title']).($r['customer']?' | '.$r['customer']:'').($r['person']?' | '.$r['person']:'').($g[1]==='soon'?' | starts '.$r['start_date']:'')."\n";$txt.="\n";}
+  $tx=['done'=>[!empty($d['custom'])?'COMPLETED IN THIS PERIOD':'COMPLETED THIS WEEK','done'],'going'=>['ONGOING','going'],'other'=>['OTHER TASKS','other']];foreach(array_map(fn($x)=>$tx[$x],$d['order']??['done','going','other']) as $g){$txt.=$g[0].' ('.count($d[$g[1]]).")\n";foreach($d[$g[1]] as $r)$txt.='- '.trim(($r['order_no']?$r['order_no'].' ':'').$r['title']).($r['customer']?' | '.$r['customer']:'').($r['person']?' | '.$r['person']:'').($g[1]==='soon'?' | starts '.$r['start_date']:'')."\n";$txt.="\n";}
   $host=bk_host();$sent=0;$err='';
   $viaMs=ms_cfg()!==null;
   foreach($to as $m){
@@ -1372,7 +1371,7 @@ case 'guest_home':
   gh_ddl($db);$hu=$me['role']==='guest'?(int)$me['id']:($as>0?$as:0);$hide=[];
   if($hu){$q=$db->prepare("SELECT gid FROM guest_hide WHERE user_id=?");$q->execute([$hu]);$hide=array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));}
   if($me['role']==='admin'&&$as>0){$gt=[];$q=$db->query("SELECT g.id,g.ws_id,g.name FROM task_groups g WHERE g.ws_id IN(".implode(',',$ids).") AND (g.parent_id IS NULL OR g.parent_id=0) ORDER BY g.ws_id,g.sort_no,g.id");foreach($q->fetchAll() as $g)$gt[]=['gid'=>(int)$g['id'],'ws_id'=>(int)$g['ws_id'],'name'=>$g['name']];foreach($ids as $wi)$gt[]=['gid'=>-(1000+$wi),'ws_id'=>$wi,'name'=>'(No group)'];$res['gtree']=$gt;$res['hide']=$hide;}
-  $d=sr_data($db,$ids,$hide);
+  $d=sr_data($db,$ids,$hide,[],3,[],null,null,"",[],true);
   $keep=['id','ws_id','company','title','order_no','customer','drawing_type','start_date','end_date','sname','person','when'];
   $strip=function($r)use($keep){$o=[];foreach($keep as $k)$o[$k]=$r[$k]??'';return $o;};
   foreach(['done','going','soon'] as $k)$res[$k]=array_map($strip,$d[$k]);
@@ -1415,7 +1414,7 @@ case 'sr_list':
   admin();sr_ddl($db);$q=$db->query("SELECT id,name,ws_ids,emails,dow,hhmm,active,last_sent,COALESCE(excl_g,'') AS excl_g,COALESCE(excl_t,'') AS excl_t,ahead,COALESCE(grp_order,'') AS grp_order,rng_from,rng_to,rng_mode,logo_nobox,COALESCE(xst,'') AS xst FROM status_reports ORDER BY id");
   out(['statuses'=>sr_status_list($db),'items'=>$q->fetchAll(),'companies'=>$db->query("SELECT id,name FROM workspaces ORDER BY sort_no,name")->fetchAll(),'users'=>$db->query("SELECT id,name,email,role FROM users ORDER BY name")->fetchAll(),'ms_from'=>($mc=ms_cfg())?$mc['from']:'']);
 case 'sr_preview':
-  admin();sr_ddl($db);$d=sr_data($db,(array)($in['ws']??[]),(array)($in['exg']??[]),(array)($in['ext']??[]),$in['ahead']??3,$in['order']??[],$in['rf']??null,$in['rt']??null,(in_array($in['mode']??'',['nweek','twn'],true)?$in['mode']:''),(array)($in['xst']??[]));out(['html'=>sr_html($d,'Task status report',array_merge(sr_assets($db,(array)($in['ws']??[]),'data',!empty($in['nobox'])),['nobox'=>!empty($in['nobox'])])),'n'=>[count($d['done']),count($d['going']),count($d['soon'])],'tree'=>$d['tree'],'next'=>$d['next'],'from'=>$d['from'],'to'=>$d['to'],'custom'=>$d['custom'],'today'=>$d['today']]);
+  admin();sr_ddl($db);$d=sr_data($db,(array)($in['ws']??[]),(array)($in['exg']??[]),(array)($in['ext']??[]),$in['ahead']??3,$in['order']??[],$in['rf']??null,$in['rt']??null,(in_array($in['mode']??'',['nweek','twn'],true)?$in['mode']:''),(array)($in['xst']??[]));out(['html'=>sr_html($d,'Task status report',array_merge(sr_assets($db,(array)($in['ws']??[]),'data',!empty($in['nobox'])),['nobox'=>!empty($in['nobox'])])),'n'=>[count($d['done']),count($d['going']),count($d['other'])],'tree'=>$d['tree'],'next'=>$d['next'],'from'=>$d['from'],'to'=>$d['to'],'custom'=>$d['custom'],'today'=>$d['today']]);
 case 'sr_save':
   admin();sr_ddl($db);$id=(int)($in['id']??0);$nm=mb_substr(trim((string)($in['name']??'')),0,80);
   $em=implode(', ',sr_valid_emails($in['emails']??''));if($em==='')out(['error'=>'Add at least one valid email address']);
