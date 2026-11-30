@@ -1,5 +1,5 @@
 <?php
-const BUILD=339;
+const BUILD=340;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -327,9 +327,11 @@ function sr_assets($db,$ws,$mode,$nobox=false){
   $f=__DIR__.'/icon-192.png';
   if(is_file($f)&&filesize($f)<400000){$b=file_get_contents($f);if($mode==='cid'){$o['tf']='cid:tflogo';$o['att'][]=['tflogo.png','image/png',base64_encode($b)];}else $o['tf']='data:image/png;base64,'.base64_encode($b);}
   $ws=array_values(array_filter(array_map('intval',(array)$ws)));
-  $q=$db->query("SELECT id,name,COALESCE(logo,'') AS logo FROM workspaces ".($ws?"WHERE id IN(".implode(',',$ws).") ":"")."ORDER BY sort_no,name");$L=[];
+  $sel=" FROM workspaces ".($ws?"WHERE id IN(".implode(',',$ws).") ":"")."ORDER BY sort_no,name";
+  try{$q=$db->query("SELECT id,name,COALESCE(logo,'') AS logo,COALESCE(rlogo,'') AS rlogo".$sel);}catch(Throwable $e){$q=$db->query("SELECT id,name,COALESCE(logo,'') AS logo,'' AS rlogo".$sel);}$L=[];
   foreach($q->fetchAll() as $w){$o['names'][]=$w['name'];
-    if(preg_match('#^data:(image/(?:png|jpeg));base64,(.+)$#',$w['logo'],$m)&&strlen($m[2])<500000&&count($L)<3)$L[]=[$w['name'],$m[1],$m[2],sr_whiten($m[2])];}
+    if(preg_match('#^data:(image/png);base64,(.+)$#',$w['rlogo'],$m)&&strlen($m[2])<500000&&count($L)<3)$L[]=[$w['name'],'image/png',$m[2],$m[2]]; // report logo made for the dark header: used as it is, no white box
+    elseif(preg_match('#^data:(image/(?:png|jpeg));base64,(.+)$#',$w['logo'],$m)&&strlen($m[2])<500000&&count($L)<3)$L[]=[$w['name'],$m[1],$m[2],sr_whiten($m[2])];}
   if(count($o['names'])>3)$L=[];
   $o['white']=$L&&!array_filter($L,fn($l)=>$l[3]==='');
   foreach($L as $i=>$l){$n=$i+1;$mime=$o['white']?'image/png':$l[1];$b64=$o['white']?$l[3]:$l[2];
@@ -673,7 +675,7 @@ function wiki_seed_run($db,$uid){
   return ['n'=>$n,'err'=>''];
 }
 function ensure_schema($db){
-  if(!empty($_SESSION['schema_v45']))return;
+  if(!empty($_SESSION['schema_v46']))return;
   $db->exec("CREATE TABLE IF NOT EXISTS custom_cols(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(60) NOT NULL,ctype VARCHAR(10) NOT NULL DEFAULT 'text',options TEXT NULL,sort_no INT NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   if(!$db->query("SHOW COLUMNS FROM tasks LIKE 'extra'")->fetch())$db->exec("ALTER TABLE tasks ADD extra MEDIUMTEXT NULL");
   $db->exec("CREATE TABLE IF NOT EXISTS workspaces(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(80) NOT NULL,sort_no INT NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -741,7 +743,10 @@ function ensure_schema($db){
   $db->exec("CREATE TABLE IF NOT EXISTS user_profile(user_id INT PRIMARY KEY,phone VARCHAR(60) NOT NULL DEFAULT '',designation VARCHAR(100) NOT NULL DEFAULT '',joined DATE NULL,notes TEXT NULL,currency VARCHAR(8) NOT NULL DEFAULT 'BDT',ot_div DECIMAL(8,2) NOT NULL DEFAULT 208,ot_mult DECIMAL(6,2) NOT NULL DEFAULT 1) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $db->exec("CREATE TABLE IF NOT EXISTS user_salary(id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,eff_date DATE NOT NULL,amount DECIMAL(12,2) NOT NULL,note VARCHAR(255) NOT NULL DEFAULT '',created_by INT NULL,created_at DATETIME NOT NULL,KEY u(user_id,eff_date)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   if(!$db->query("SHOW COLUMNS FROM users LIKE 'active'")->fetch())$db->exec("ALTER TABLE users ADD active TINYINT NOT NULL DEFAULT 1");
-  $_SESSION['schema_v45']=1;
+  if(!$db->query("SHOW COLUMNS FROM workspaces LIKE 'rlogo'")->fetch())ddl_try($db,"ALTER TABLE workspaces ADD rlogo MEDIUMTEXT NULL");
+  try{$q=$db->prepare("SELECT v FROM meta WHERE k='rlogo_asusa'");$q->execute();if(!(int)$q->fetchColumn()&&is_file(__DIR__.'/rlogo_asusa.png')){$db->prepare("INSERT INTO meta(k,v) VALUES('rlogo_asusa',1) ON DUPLICATE KEY UPDATE v=1")->execute();
+    $db->prepare("UPDATE workspaces SET rlogo=? WHERE name REGEXP 'Allshelter *USA' AND (rlogo IS NULL OR rlogo='')")->execute(['data:image/png;base64,'.base64_encode(file_get_contents(__DIR__.'/rlogo_asusa.png'))]);}}catch(Throwable $e){}
+  $_SESSION['schema_v46']=1;
 }
 try{ensure_schema($db);}catch(Throwable $e){out(['error'=>'Database upgrade failed: '.$e->getMessage()]);}
 $q=$db->prepare("SELECT pref_view FROM users WHERE id=?");$q->execute([$uid]);$pv=$q->fetchColumn();$me['pref_view']=in_array($pv,['board','gantt'],true)?$pv:'list';
