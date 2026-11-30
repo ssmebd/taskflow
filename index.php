@@ -806,7 +806,7 @@ html.indesk header .bk2{display:none!important}html.indesk body header{padding-r
 <dialog id="srdg"><div class="acts" style="margin:0 0 6px"><b style="flex:1">📋 Task status report</b><button id="srfs" type="button" title="Full screen / normal size">⛶ Full screen</button><button id="srx">Close</button></div>
  <small style="color:var(--mut)">Shows tasks completed this week, tasks ongoing now, and tasks starting in the next days (you choose how many). Set up a weekly email to guests below. It is sent by the server at the chosen Dhaka time (needs the reminder cron job from Backups).</small>
  <div id="srms" style="font-size:12px;color:var(--mut);margin-top:4px"></div><div class="srl" id="srl"></div>
- <div class="acts" style="margin:0 0 4px"><button id="srcg" type="button">▾ Hide settings</button><small style="color:var(--mut)">Settings: companies, period, sections, recipients, schedule</small></div>
+ <div class="acts" style="margin:0 0 4px;position:sticky;top:0;z-index:5;background:var(--card);padding:6px 0"><button id="srcg" type="button" class="p" style="font-weight:700;font-size:14px;padding:9px 18px;box-shadow:0 2px 8px rgba(79,70,229,.35)">▾ Hide settings</button><small style="color:var(--mut)">Settings: companies, period, sections, recipients, schedule</small></div>
  <div class="srf" id="srf" hidden><div class="row"><input id="srn" placeholder="Name, e.g. Weekly update for Bechtel" maxlength="80" style="flex:1;min-width:220px"></div>
   <div><small style="color:var(--mut)">Companies to include (none ticked = all)</small><div class="row" id="srw"></div></div>
   <div class="row"><label class="ck" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="srnb" style="width:auto"> Show logos without the white box behind them</label></div>
@@ -2662,7 +2662,7 @@ $("#tlist").addEventListener("change",async e=>{if(!e.target.dataset.role)return
  let tries=0;const kick=()=>{if(me&&me.role){if(me.role!=="guest")open();return}if(++tries<40)setTimeout(kick,500)};setTimeout(kick,1200);
 })();
 load(true);
-const BUILD=336;
+const BUILD=337;
 $("#bld").textContent="Build "+BUILD;$("#bld").onclick=()=>location.reload();$("#ubl").textContent="↻ Build "+BUILD;$("#ubl").onclick=e=>{e.preventDefault();location.reload()};
 function chkBuild(b){const e=$("#bld"),u=$("#ubl");if(u){if(b&&+b!==BUILD){u.textContent="↻ Build "+b+" ready · tap to update";u.style.background="#fff4d6";u.style.color="#7a5200"}else{u.textContent="↻ Build "+BUILD;u.style.background="";u.style.color=""}}if(b&&+b!==BUILD){e.textContent="↻ Build "+b+" ready · tap to update";e.style.background="#fff4d6";e.style.color="#7a5200";e.style.opacity=1}else{e.textContent="Build "+BUILD;e.style.background="";e.style.color="";e.style.opacity=.8}}
 function setLive(ok){const l=$("#live");l.innerHTML=`<span style="color:${ok?"#22c55e":"#9ca3af"};text-shadow:${ok?"0 0 6px #22c55e":"none"}">●</span> ${ok?"Live":"Offline"}`;l.style.color=""}
