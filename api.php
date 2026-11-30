@@ -1,5 +1,5 @@
 <?php
-const BUILD=346;
+const BUILD=347;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -265,7 +265,7 @@ function sr_order($v){$ok=['done','going','soon'];$o=[];foreach((is_array($v)?$v
 function sr_off($v,$lo,$hi){if($v===null||$v===''||!is_numeric($v))return null;return max($lo,min($hi,(int)$v));}
 function sr_xmap($v){ // status name (lower case) => going | done | other | hide ; also reads the older '|' list (= other)
   if(is_string($v)){$t=trim($v);if($t!==''&&$t[0]==='{')$v=json_decode($t,true);elseif($t!=='')$v=array_fill_keys(explode('|',$t),'other');else $v=[];}
-  $o=[];foreach(is_array($v)?$v:[] as $k=>$s){$k=mb_strtolower(mb_substr(trim((string)$k),0,40));if($k!==''&&in_array($s,['going','done','other','hide'],true))$o[$k]=$s;}return array_slice($o,0,40,true);}
+  $o=[];foreach(is_array($v)?$v:[] as $k=>$s){$k=mb_strtolower(mb_substr(trim((string)$k),0,40));if($k!==''&&in_array($s,['going','done','soon','other','hide'],true))$o[$k]=$s;}return array_slice($o,0,40,true);}
 function sr_xst($v){$m=sr_xmap($v);return $m?json_encode($m,JSON_UNESCAPED_UNICODE):'';}
 function sr_status_list($db){ // every status name with the section it lands in when not changed
   $o=[];foreach($db->query("SELECT DISTINCT name,skey FROM statuses ORDER BY name")->fetchAll() as $r){$n=trim((string)$r['name']);if($n===''||isset($o[mb_strtolower($n)]))continue;
@@ -290,7 +290,7 @@ function sr_data($db,$ws=[],$exg=[],$ext=[],$ahead=3,$order=[],$rf=null,$rt=null
       if($r['when']>=$mon&&$r['when']<=$sun)$sec='done';
     }elseif($mp==='going'||($mp===''&&($r['status']==='progress'||$r['status']==='review'||preg_match('/progress|ongoing|working|review/i',$nm)))){$sec='going';}
     elseif($mp==='other'){$sec='other';}
-    elseif(!preg_match('/hold|cancel/i',$nm)&&$r['start_date']&&$r['start_date']>=($custom&&$mon>$today?$mon:$today)&&$r['start_date']<=$nx){$sec='soon';}
+    elseif(($mp==='soon'||!preg_match('/hold|cancel/i',$nm))&&$r['start_date']&&$r['start_date']>=($custom&&$mon>$today?$mon:$today)&&$r['start_date']<=$nx){$sec='soon';}
     if($sec==='')continue;
     $d['tree'][]=['id'=>(int)$r['id'],'ws_id'=>(int)$r['ws_id'],'company'=>$r['company'],'gid'=>sr_gid($r),'grp'=>$r['grp'],'title'=>$r['title'],'order_no'=>$r['order_no'],'sec'=>$sec];
     if(in_array(sr_gid($r),$exg,true)||(!(int)$r['top_id']&&in_array(-(1000+(int)$r['ws_id']),$exg,true))||in_array((int)$r['id'],$ext,true))continue;
