@@ -1,5 +1,5 @@
 <?php
-const BUILD=335;
+const BUILD=336;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -377,9 +377,9 @@ function sr_html($d,$title='Task status report',$as=null){
       if($mode==='done')$dt=$pill('COMPLETED',$fd($r['when']),'#15803d','#f0fdf4','#bbf7d0');
       elseif($mode==='soon')$dt=$pill('STARTS',$fd($r['start_date']),'#b45309','#fffbeb','#fde68a').($r['end_date']&&$r['end_date']!=='0000-00-00'?'<div style="font-size:11px;color:#64748b;margin-top:4px">Due <b style="color:#0f172a">'.$e($fd($r['end_date'])).'</b></div>':'');
       else{$ed=($r['end_date']&&$r['end_date']!=='0000-00-00')?$r['end_date']:'';$dt=$ed?($ed<$td?$pill('OVERDUE',$fd($ed),'#b91c1c','#fef2f2','#fecaca'):$pill('DUE',$fd($ed),'#1d4ed8','#eff6ff','#bfdbfe')):'<span style="color:#94a3b8">No due date</span>';}
-      $chip=$mode==='going'?'<table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:4px"><tr><td bgcolor="#dbeafe" style="font-family:Arial,sans-serif;background:#dbeafe;font-size:10px;font-weight:700;color:#1d4ed8;padding:1px 8px;border-radius:8px;white-space:nowrap">'.$e(strtoupper($r['sname'])).'</td></tr></table>':'';
+      $chip=$mode==='going'?'<span style="font-family:Arial,sans-serif;background:#dbeafe;font-size:10px;font-weight:700;color:#1d4ed8;padding:1px 8px;border-radius:8px;white-space:nowrap;display:inline-block;margin-left:8px;vertical-align:middle">'.$e(strtoupper($r['sname'])).'</span>':'';
       $sub=array_filter([$r['customer'],$multi?$r['company']:'']);
-      $h.='<tr><td bgcolor="'.$bg.'" style="'.$F.'background:'.$bg.';padding:10px 12px;border-bottom:1px solid #eef2f7;font-size:13px;color:#0f172a" valign="top"><div><b style="color:#0f2a5c">'.$e($r['order_no']).'</b>'.($r['order_no']?' &nbsp;':'').$e($r['title']).'</div>'.($sub?'<div style="font-size:11px;color:#64748b;margin-top:2px">'.$e(implode('  ·  ',$sub)).'</div>':'').$chip.'</td>'
+      $h.='<tr><td bgcolor="'.$bg.'" style="'.$F.'background:'.$bg.';padding:10px 12px;border-bottom:1px solid #eef2f7;font-size:13px;color:#0f172a" valign="top"><div><b style="color:#0f2a5c">'.$e($r['order_no']).'</b>'.($r['order_no']?' &nbsp;':'').$e($r['title']).'</div>'.(($sub||$chip)?'<div style="font-size:11px;color:#64748b;margin-top:2px">'.$e(implode('  ·  ',$sub)).$chip.'</div>':'').'</td>'
         .'<td bgcolor="'.$bg.'" width="150" style="'.$F.'background:'.$bg.';padding:10px 8px;border-bottom:1px solid #eef2f7;font-size:12px;color:#334155" valign="top">'.$av($r['person']).'</td>'
         .'<td bgcolor="'.$bg.'" width="120" align="right" style="'.$F.'background:'.$bg.';padding:10px 12px;border-bottom:1px solid #eef2f7;font-size:12px;color:#334155" valign="top">'.$dt.'</td></tr>';}}
     return $h.'</table></td></tr>';};
