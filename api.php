@@ -1,5 +1,5 @@
 <?php
-const BUILD=345;
+const BUILD=346;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -263,9 +263,16 @@ function sr_gid($r){return (int)$r['top_id']?:-1;}
 function sr_ahead($v){$v=(int)$v;return $v<1?3:min(60,$v);}
 function sr_order($v){$ok=['done','going','soon'];$o=[];foreach((is_array($v)?$v:explode('|',(string)$v)) as $x){$x=strtolower(trim((string)$x));if(in_array($x,$ok,true)&&!in_array($x,$o,true))$o[]=$x;}foreach($ok as $x)if(!in_array($x,$o,true))$o[]=$x;return $o;}
 function sr_off($v,$lo,$hi){if($v===null||$v===''||!is_numeric($v))return null;return max($lo,min($hi,(int)$v));}
-function sr_xst($v){$o=[];foreach((array)$v as $x){$x=mb_substr(trim(str_replace('|',' ',(string)$x)),0,40);if($x!==''&&!in_array(mb_strtolower($x),array_map('mb_strtolower',$o),true))$o[]=$x;}return implode('|',array_slice($o,0,12));}
+function sr_xmap($v){ // status name (lower case) => going | done | other | hide ; also reads the older '|' list (= other)
+  if(is_string($v)){$t=trim($v);if($t!==''&&$t[0]==='{')$v=json_decode($t,true);elseif($t!=='')$v=array_fill_keys(explode('|',$t),'other');else $v=[];}
+  $o=[];foreach(is_array($v)?$v:[] as $k=>$s){$k=mb_strtolower(mb_substr(trim((string)$k),0,40));if($k!==''&&in_array($s,['going','done','other','hide'],true))$o[$k]=$s;}return array_slice($o,0,40,true);}
+function sr_xst($v){$m=sr_xmap($v);return $m?json_encode($m,JSON_UNESCAPED_UNICODE):'';}
+function sr_status_list($db){ // every status name with the section it lands in when not changed
+  $o=[];foreach($db->query("SELECT DISTINCT name,skey FROM statuses ORDER BY name")->fetchAll() as $r){$n=trim((string)$r['name']);if($n===''||isset($o[mb_strtolower($n)]))continue;
+    $d=$r['skey']==='done'?(preg_match('/^not[\s_-]*needed$/i',$n)?'hide':'done'):(($r['skey']==='progress'||$r['skey']==='review'||preg_match('/progress|ongoing|working|review/i',$n))?'going':(preg_match('/hold|cancel/i',$n)?'hide':'soon'));
+    $o[mb_strtolower($n)]=['name'=>$n,'def'=>$d];}return array_values($o);}
 function sr_data($db,$ws=[],$exg=[],$ext=[],$ahead=3,$order=[],$rf=null,$rt=null,$mode='',$xst=[]){
-  $xl=array_values(array_filter(array_map(fn($x)=>mb_strtolower(trim((string)$x)),is_array($xst)?$xst:explode('|',(string)$xst))));
+  $xmap=sr_xmap($xst);$xl=array_keys(array_filter($xmap,fn($s)=>$s==='other'));
   $now=sr_now();$today=$now->format('Y-m-d');$mon=date('Y-m-d',strtotime($today.' -'.((int)$now->format('N')-1).' day'));$sun=date('Y-m-d',strtotime($mon.' +6 day'));$ahead=sr_ahead($ahead);$rf=sr_off($rf,-28,14);$rt=sr_off($rt,-28,14);$custom=($rf!==null&&$rt!==null);
   if($mode==='twn'){$custom=true;$sun=date('Y-m-d',strtotime($mon.' +13 day'));$ahead=sr_ahead(max(1,(int)round((strtotime($sun)-strtotime($today))/86400)));$nx=$sun;}
   elseif($mode==='nweek'){$custom=true;$dn=(int)$now->format('N');$mon=date('Y-m-d',strtotime($today.' +'.(8-$dn).' day'));$sun=date('Y-m-d',strtotime($mon.' +6 day'));$ahead=sr_ahead(max(1,(int)round((strtotime($sun)-strtotime($today))/86400)));$nx=$sun;}
@@ -275,13 +282,14 @@ function sr_data($db,$ws=[],$exg=[],$ext=[],$ahead=3,$order=[],$rf=null,$rt=null
   $rows=$db->query("SELECT t.id,t.ws_id,COALESCE(w.name,'') AS company,t.title,t.order_no,t.customer,t.drawing_type,t.start_date,t.end_date,DATE(t.updated_at) AS upd,t.status,COALESCE(s.name,t.status) AS sname,COALESCE(u.name,'') AS person,COALESCE(pg.id,g.id) AS top_id,COALESCE(pg.name,g.name,'(No group)') AS grp FROM tasks t LEFT JOIN workspaces w ON w.id=t.ws_id LEFT JOIN statuses s ON s.ws_id=t.ws_id AND s.skey=t.status LEFT JOIN users u ON u.id=t.assigned_to LEFT JOIN task_groups g ON g.id=t.group_id LEFT JOIN task_groups pg ON pg.id=g.parent_id WHERE 1=1".$wh." ORDER BY w.sort_no,w.name,t.order_no,t.title")->fetchAll();
   $exg=sr_ids($exg);$ext=sr_ids($ext);$d=['done'=>[],'going'=>[],'soon'=>[],'other'=>[],'xst'=>$xl,'tree'=>[],'from'=>$mon,'to'=>$sun,'today'=>$today,'next'=>$nx,'ahead'=>$ahead,'order'=>sr_order($order),'custom'=>$custom];
   foreach($rows as $r){
-    $nm=(string)$r['sname'];$sec='';
-    if($r['status']==='done'){
-      if(preg_match('/^not[\s_-]*needed$/i',trim($nm)))continue;
+    $nm=(string)$r['sname'];$sec='';$mp=$xmap[mb_strtolower(trim($nm))]??'';
+    if($mp==='hide')continue;
+    if($mp==='done'||($mp===''&&$r['status']==='done')){
+      if($mp===''&&preg_match('/^not[\s_-]*needed$/i',trim($nm)))continue;
       $r['when']=($r['end_date']&&$r['end_date']!=='0000-00-00')?$r['end_date']:$r['upd'];
       if($r['when']>=$mon&&$r['when']<=$sun)$sec='done';
-    }elseif($r['status']==='progress'||$r['status']==='review'||preg_match('/progress|ongoing|working|review/i',$nm)){$sec='going';}
-    elseif($xl&&in_array(mb_strtolower(trim($nm)),$xl,true)){$sec='other';}
+    }elseif($mp==='going'||($mp===''&&($r['status']==='progress'||$r['status']==='review'||preg_match('/progress|ongoing|working|review/i',$nm)))){$sec='going';}
+    elseif($mp==='other'){$sec='other';}
     elseif(!preg_match('/hold|cancel/i',$nm)&&$r['start_date']&&$r['start_date']>=($custom&&$mon>$today?$mon:$today)&&$r['start_date']<=$nx){$sec='soon';}
     if($sec==='')continue;
     $d['tree'][]=['id'=>(int)$r['id'],'ws_id'=>(int)$r['ws_id'],'company'=>$r['company'],'gid'=>sr_gid($r),'grp'=>$r['grp'],'title'=>$r['title'],'order_no'=>$r['order_no'],'sec'=>$sec];
@@ -1405,7 +1413,7 @@ case 'guest_hide_save':
   out(['ok'=>1]);
 case 'sr_list':
   admin();sr_ddl($db);$q=$db->query("SELECT id,name,ws_ids,emails,dow,hhmm,active,last_sent,COALESCE(excl_g,'') AS excl_g,COALESCE(excl_t,'') AS excl_t,ahead,COALESCE(grp_order,'') AS grp_order,rng_from,rng_to,rng_mode,logo_nobox,COALESCE(xst,'') AS xst FROM status_reports ORDER BY id");
-  out(['statuses'=>array_values(array_unique(array_filter(array_map(fn($x)=>trim((string)$x),$db->query("SELECT DISTINCT name FROM statuses WHERE skey NOT IN('done','progress','review') ORDER BY name")->fetchAll(PDO::FETCH_COLUMN)),fn($x)=>$x!==''&&!preg_match('/progress|ongoing|working|review|complete|not[\s_-]*needed/i',$x)))),'items'=>$q->fetchAll(),'companies'=>$db->query("SELECT id,name FROM workspaces ORDER BY sort_no,name")->fetchAll(),'users'=>$db->query("SELECT id,name,email,role FROM users ORDER BY name")->fetchAll(),'ms_from'=>($mc=ms_cfg())?$mc['from']:'']);
+  out(['statuses'=>sr_status_list($db),'items'=>$q->fetchAll(),'companies'=>$db->query("SELECT id,name FROM workspaces ORDER BY sort_no,name")->fetchAll(),'users'=>$db->query("SELECT id,name,email,role FROM users ORDER BY name")->fetchAll(),'ms_from'=>($mc=ms_cfg())?$mc['from']:'']);
 case 'sr_preview':
   admin();sr_ddl($db);$d=sr_data($db,(array)($in['ws']??[]),(array)($in['exg']??[]),(array)($in['ext']??[]),$in['ahead']??3,$in['order']??[],$in['rf']??null,$in['rt']??null,(in_array($in['mode']??'',['nweek','twn'],true)?$in['mode']:''),(array)($in['xst']??[]));out(['html'=>sr_html($d,'Task status report',array_merge(sr_assets($db,(array)($in['ws']??[]),'data',!empty($in['nobox'])),['nobox'=>!empty($in['nobox'])])),'n'=>[count($d['done']),count($d['going']),count($d['soon'])],'tree'=>$d['tree'],'next'=>$d['next'],'from'=>$d['from'],'to'=>$d['to'],'custom'=>$d['custom'],'today'=>$d['today']]);
 case 'sr_save':
