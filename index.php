@@ -685,7 +685,7 @@ html.indesk header .bk2{display:none!important}html.indesk body header{padding-r
   <small style="color:var(--mut)">Gap is added once per join: 2 containers = 1 gap, 3 = 2 gaps. Example: 2 × 20 ft + 76 mm = 12.192 m = one 40 ft.</small>
  </div>
  <div id="rt_cv" class="rbody" hidden>
-  <div class="two"><label>Value<input type="number" id="cv_v" step="any" value="1"></label><label>From<select id="cv_u"></select></label></div>
+  <div class="two"><label>Value <small style="color:var(--mut)">(you can calculate, e.g. 12.5*3+1/2 or 3 1/2)</small><input type="text" id="cv_v" value="1" inputmode="text" autocomplete="off" spellcheck="false"></label><label>From<select id="cv_u"></select></label></div>
   <div id="cv_o" class="rres"></div>
  </div>
  <div id="rt_wk" class="rbody" hidden>
@@ -1575,8 +1575,13 @@ $("#cv_u").innerHTML=CVU.map((u,i)=>`<option value="${i}">${u[0]}</option>`).joi
 function fracIn(t,den){let n=Math.round(t*den),neg=n<0;n=Math.abs(n);const w=Math.floor(n/den);let r=n%den,d=den;while(r&&r%2===0&&d%2===0){r/=2;d/=2}const ft=Math.floor(w/12),wi=w%12,fr=r?`<sup>${r}</sup>⁄<sub>${d}</sub>`:"",err=(n/den-Math.abs(t))*25.4;
   const inch=(wi?wi+(r?" ":""):"")+(r?fr:(wi?"":"0"));
   return `<b>${neg?"−":""}${ft?ft+"′ ":""}${inch}″</b> <span style="color:var(--mut);font-size:12px">${err>=0?"+":"−"}${f3(Math.abs(err),2)} mm</span>`}
-const fracRows=m=>{const t=m/0.0254;return `<div style="margin-top:6px;border-top:1px solid var(--line);padding-top:6px"><b style="font-size:13px">Nearest inch fraction</b>`+[8,16,32].map(d=>`<div>1/${d}: ${fracIn(t,d)}</div>`).join("")+`</div>`};
-function cvCalc(){const v=+$("#cv_v").value||0,u=CVU[+$("#cv_u").value],base=v*u[1];$("#cv_o").innerHTML=CVU.filter(x=>x[2]===u[2]&&x!==u).map(x=>`<div>${f3(base/x[1],4)} <b style="font-size:14px">${x[0]}</b></div>`).join("")+(u[2]==="L"?`<div style="color:var(--mut)">${ftIn(base)}</div>`+fracRows(base):"")}
+function cvEval(t){ // safe calculator: + - * / ( ), decimals, mixed fractions like 3 1/2 (no eval)
+  t=String(t).replace(/[×x]/g,"*").replace(/÷/g,"/").replace(/[−–]/g,"-").replace(/,/g,"").replace(/(\d+(?:\.\d+)?)\s+(\d+)\s*\/\s*(\d+)/g,"($1+$2/$3)");
+  if(!/^[\d\s.+\-*\/()]*$/.test(t))return NaN;const k=t.match(/\d+(?:\.\d+)?|\.\d+|[+\-*\/()]/g)||[];if(!k.length||k.join("").length<t.replace(/\s/g,"").length)return NaN;let i=0;
+  const ex=()=>{let v=tm();while(k[i]==="+"||k[i]==="-"){const o=k[i++],r=tm();v=o==="+"?v+r:v-r}return v},tm=()=>{let v=un();while(k[i]==="*"||k[i]==="/"){const o=k[i++],r=un();v=o==="*"?v*r:v/r}return v},un=()=>{if(k[i]==="-"){i++;return -un()}if(k[i]==="+"){i++;return un()}return pr()},pr=()=>{const c=k[i++];if(c==="("){const v=ex();if(k[i++]!==")")return NaN;return v}return c&&/^[\d.]/.test(c)?parseFloat(c):NaN};
+  const v=ex();return i===k.length&&isFinite(v)?v:NaN}
+const fracRows=m=>{const t=m/0.0254;return `<div style="margin-top:6px;border-top:1px solid var(--line);padding-top:6px"><b style="font-size:13px">Nearest inch fraction</b>`+[8,16,32,64].map(d=>`<div>1/${d}: ${fracIn(t,d)}</div>`).join("")+`</div>`};
+function cvCalc(){const raw=$("#cv_v").value,ev=cvEval(raw),v=isNaN(ev)?0:ev,u=CVU[+$("#cv_u").value],base=v*u[1],isNum=/^\s*-?\d*\.?\d+\s*$/.test(raw);$("#cv_o").innerHTML=(raw.trim()&&isNaN(ev)?`<div style="color:#dc2626">Cannot calculate this</div>`:(isNum?"":`<div style="font-size:15px;margin-bottom:4px"><b>= ${f3(v,6)}</b> <span style="color:var(--mut)">${u[0]}</span></div>`))+CVU.filter(x=>x[2]===u[2]&&x!==u).map(x=>`<div>${f3(base/x[1],4)} <b style="font-size:14px">${x[0]}</b></div>`).join("")+(u[2]==="L"?`<div style="color:var(--mut)">${ftIn(base)}</div>`+fracRows(base):"")}
 $("#cv_v").addEventListener("input",cvCalc);$("#cv_u").addEventListener("change",cvCalc);
 let wkPages=[],wkCur=0,wkEd=null,wkTag="",wkLoaded=false;
 const wkTagsOf=p=>String(p.tags||"").split(",").map(x=>x.trim()).filter(Boolean);
@@ -2679,7 +2684,7 @@ $("#tlist").addEventListener("change",async e=>{if(!e.target.dataset.role)return
  let tries=0;const kick=()=>{if(me&&me.role){if(me.role!=="guest")open();return}if(++tries<40)setTimeout(kick,500)};setTimeout(kick,1200);
 })();
 load(true);
-const BUILD=349;
+const BUILD=350;
 $("#bld").textContent="Build "+BUILD;$("#bld").onclick=()=>location.reload();$("#ubl").textContent="↻ Build "+BUILD;$("#ubl").onclick=e=>{e.preventDefault();location.reload()};
 function chkBuild(b){const e=$("#bld"),u=$("#ubl");if(u){if(b&&+b!==BUILD){u.textContent="↻ Build "+b+" ready · tap to update";u.style.background="#fff4d6";u.style.color="#7a5200"}else{u.textContent="↻ Build "+BUILD;u.style.background="";u.style.color=""}}if(b&&+b!==BUILD){e.textContent="↻ Build "+b+" ready · tap to update";e.style.background="#fff4d6";e.style.color="#7a5200";e.style.opacity=1}else{e.textContent="Build "+BUILD;e.style.background="";e.style.color="";e.style.opacity=.8}}
 function setLive(ok){const l=$("#live");l.innerHTML=`<span style="color:${ok?"#22c55e":"#9ca3af"};text-shadow:${ok?"0 0 6px #22c55e":"none"}">●</span> ${ok?"Live":"Offline"}`;l.style.color=""}
