@@ -309,7 +309,7 @@ dialog{resize:both;overflow:auto;min-width:260px;min-height:110px;max-width:98vw
 .paybox{margin:14mm 10mm 0;padding:5px 8px;background:#d9ead3;font:11px Calibri,Arial,sans-serif;line-height:1.6;width:calc(100% - 20mm)}.paybox b{font-weight:700}
 .invf{position:absolute;left:0;right:0;bottom:6mm}.invf .ifbar{height:2.2mm;background:#22784b;margin:0 4mm}.invf .ifad{text-align:right;margin:1.5mm 5mm 0;font:9px Arial}
 @page wl{size:A3 landscape;margin:8mm}@page inv{size:A4 portrait;margin:0}@page sm{size:A4 portrait;margin:0}
-@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body>*:not(#pbox){display:none!important}body{padding:0!important;background:#fff!important}#pbox{display:block}.pg{box-shadow:none;margin:0;overflow:visible;break-after:page}.pgwl{page:wl;width:402mm;max-width:402mm;overflow:hidden}.wlt td,.wlt th{white-space:normal!important;word-break:break-word}.wlt td.c{white-space:nowrap!important}.pgsm{page:sm;margin:0;width:210mm;height:295mm;min-height:0;overflow:hidden}.pginv{page:inv;margin:0;width:210mm;height:295mm;min-height:0;overflow:hidden;break-inside:avoid}.noprint{display:none!important}.pgwl:last-child,.pginv:last-child,.pgsm:last-child{break-after:auto}}
+@media print{#srprev{zoom:1!important}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body>*:not(#pbox){display:none!important}body{padding:0!important;background:#fff!important}#pbox{display:block}.pg{box-shadow:none;margin:0;overflow:visible;break-after:page}.pgwl{page:wl;width:402mm;max-width:402mm;overflow:hidden}.wlt td,.wlt th{white-space:normal!important;word-break:break-word}.wlt td.c{white-space:nowrap!important}.pgsm{page:sm;margin:0;width:210mm;height:295mm;min-height:0;overflow:hidden}.pginv{page:inv;margin:0;width:210mm;height:295mm;min-height:0;overflow:hidden;break-inside:avoid}.noprint{display:none!important}.pgwl:last-child,.pginv:last-child,.pgsm:last-child{break-after:auto}}
 
 /* Glass look (optional, per device). Blur only on a few static surfaces; rows stay plain. */
 html.glass body{background:linear-gradient(135deg,#cfe0ff,#eadcff 55%,#cdeee6) fixed;--card:rgba(255,255,255,.74);--col:rgba(240,243,250,.55)}
@@ -817,7 +817,7 @@ html.indesk header .bk2{display:none!important}html.indesk body header{padding-r
   <div><small style="color:var(--mut)">Team members (email comes from their user details)</small><div class="row" id="sru"></div></div>
   <div><small style="color:var(--mut)">Other email addresses, e.g. guests (separate with commas or new lines)</small><textarea id="sre" placeholder="client@example.com, manager@example.com"></textarea></div>
   <div class="row"><label>Send every</label><select id="srd"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="7">Sunday</option></select><label>at</label><select id="srt"></select><span style="color:var(--mut);font-size:12px">Dhaka time</span><label class="ck"><input type="checkbox" id="sra" checked> Active</label><span style="flex:1"></span><button id="srdel">Delete</button><button id="srsn">✉ Send now</button><button class="p" id="srsv">Save</button></div></div>
- <div id="srst" style="font-size:13px;margin:4px 0;min-height:1em"></div><div class="acts" style="margin:8px 0 4px"><b style="flex:1">Preview</b><span id="srpn" style="color:var(--mut);font-size:12px"></span><button id="srpr">Refresh</button><button id="srpdf" type="button" title="Print, or choose Save as PDF in the print window">🖨 Print / PDF</button></div><div id="srprev"></div></dialog>
+ <div id="srst" style="font-size:13px;margin:4px 0;min-height:1em"></div><div class="acts" style="margin:8px 0 4px"><b style="flex:1">Preview</b><span id="srpn" style="color:var(--mut);font-size:12px"></span><span style="display:inline-flex;gap:2px;align-items:center"><button id="srzo" type="button" title="Zoom out (Ctrl + mouse wheel)">−</button><button id="srzv" type="button" title="Back to 100%" style="min-width:56px">100%</button><button id="srzi" type="button" title="Zoom in (Ctrl + mouse wheel)">+</button></span><button id="srpr">Refresh</button><button id="srpdf" type="button" title="Print, or choose Save as PDF in the print window">🖨 Print / PDF</button></div><div id="srprev"></div></dialog>
 <dialog id="mcd" aria-label="Good morning"></dialog>
 <dialog id="mld" aria-label="Email request"></dialog>
 <dialog id="asdg"><b>Who is this task assigned to?</b><p style="color:var(--mut);font-size:13px;margin:8px 0">This task has no assignee. Hours are logged against the assigned person, so choose who it should be assigned to.</p><select id="asw"></select><div class="acts"><span class="sp"></span><button id="asx">Cancel</button><button class="p" id="asok">Assign &amp; log hours</button></div></dialog>
@@ -2466,6 +2466,13 @@ async function srPrev(){$("#srprev").innerHTML="<p>Loading…</p>";try{const r=a
 async function srLoad(keep){try{const r=await api("sr_list",{});srItems=r.items;srCo=r.companies;srUs=r.users||[];$("#srms").textContent=r.ms_from?"✉ Sending through Microsoft 365 as "+r.ms_from:"✉ Sending through the web server's mail (not Microsoft 365)";if(keep===undefined)keep=srItems[0]?srItems[0].id:0;srList();srForm(keep)}catch(e){alert(e.message)}}
 $("#srt").innerHTML=Array.from({length:48},(_,i)=>`<option value="${i*30}">${srTm(i*30)}</option>`).join("");
 $("#srm").onclick=e=>{e.preventDefault();$("#umenu").hidden=true;$("#srdg").showModal();{let f="";try{f=localStorage.getItem("srfull")}catch(x){}srFs(!!f);let c="";try{c=localStorage.getItem("srcol")}catch(x){}srCol(!!c)}srLoad()};
+
+// zoom for the report preview (buttons, or Ctrl + mouse wheel); not used when printing
+let srZ=1;try{srZ=+localStorage.getItem("srzoom")||1}catch(e){}
+function srZoom(z){srZ=Math.max(.5,Math.min(2.5,Math.round(z*100)/100));const p=$("#srprev");p.style.zoom=srZ;$("#srzv").textContent=Math.round(srZ*100)+"%";try{localStorage.setItem("srzoom",srZ)}catch(e){}}
+$("#srzo").onclick=()=>srZoom(srZ-.1);$("#srzi").onclick=()=>srZoom(srZ+.1);$("#srzv").onclick=()=>srZoom(1);
+$("#srprev").addEventListener("wheel",e=>{if(!e.ctrlKey)return;e.preventDefault();srZoom(srZ+(e.deltaY<0?.1:-.1))},{passive:false});
+srZoom(srZ);
 function srCol(on){$("#srdg").classList.toggle("srcol",on);$("#srcg").textContent=on?"▸ Show settings":"▾ Hide settings";try{localStorage.setItem("srcol",on?"1":"")}catch(e){}}
 $("#srcg").onclick=()=>srCol(!$("#srdg").classList.contains("srcol"));
 function srFs(on){const d=$("#srdg");d.classList.toggle("srfull",on);$("#srfs").textContent=on?"🗗 Normal size":"⛶ Full screen";try{localStorage.setItem("srfull",on?"1":"")}catch(e){}}
@@ -2662,7 +2669,7 @@ $("#tlist").addEventListener("change",async e=>{if(!e.target.dataset.role)return
  let tries=0;const kick=()=>{if(me&&me.role){if(me.role!=="guest")open();return}if(++tries<40)setTimeout(kick,500)};setTimeout(kick,1200);
 })();
 load(true);
-const BUILD=338;
+const BUILD=339;
 $("#bld").textContent="Build "+BUILD;$("#bld").onclick=()=>location.reload();$("#ubl").textContent="↻ Build "+BUILD;$("#ubl").onclick=e=>{e.preventDefault();location.reload()};
 function chkBuild(b){const e=$("#bld"),u=$("#ubl");if(u){if(b&&+b!==BUILD){u.textContent="↻ Build "+b+" ready · tap to update";u.style.background="#fff4d6";u.style.color="#7a5200"}else{u.textContent="↻ Build "+BUILD;u.style.background="";u.style.color=""}}if(b&&+b!==BUILD){e.textContent="↻ Build "+b+" ready · tap to update";e.style.background="#fff4d6";e.style.color="#7a5200";e.style.opacity=1}else{e.textContent="Build "+BUILD;e.style.background="";e.style.color="";e.style.opacity=.8}}
 function setLive(ok){const l=$("#live");l.innerHTML=`<span style="color:${ok?"#22c55e":"#9ca3af"};text-shadow:${ok?"0 0 6px #22c55e":"none"}">●</span> ${ok?"Live":"Offline"}`;l.style.color=""}
