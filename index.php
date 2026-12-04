@@ -2596,7 +2596,7 @@ async function pfOpen(id){pfId=id;try{const r=await api("up_get",{id}),u=r.user,
    <label style="grid-column:1/-1">Notes<textarea id="pfno" rows="2">${esc(p.notes||"")}</textarea></label></div></div>
   <div class="card" style="padding:12px;border:1px solid var(--line);border-radius:10px"><b>Salary &amp; overtime rate</b>
    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px"><div><small style="color:var(--mut)">Current salary / month</small><br><b style="font-size:18px">${pfN(r.salary,c)}</b></div><div><small style="color:var(--mut)">Calculated OT rate / hour</small><br><b style="font-size:18px;color:#2563eb">${pfN(r.ot_rate,c)}</b></div><div><small style="color:var(--mut)">Rate = salary ÷ hours × multiplier</small></div>
-   <label>Hours in a month<input id="pfdv" type="number" min="1" max="744" step="0.5" value="${ea(+p.ot_div)}" title="26 days x 8 hours = 208"></label><label>OT multiplier<input id="pfm" type="number" min="0" max="10" step="0.05" value="${ea(+p.ot_mult)}" title="1 = same rate, 2 = double"></label></div></div>
+   <label>Hours in a month<input id="pfdv" type="number" min="1" max="744" step="0.5" value="${ea(+p.ot_div)}" title="22 days x 8 hours = 176"></label><label>OT multiplier<input id="pfm" type="number" min="0" max="10" step="0.05" value="${ea(+p.ot_mult)}" title="1 = same rate, 2 = double"></label></div></div>
   <div class="card" style="padding:12px;border:1px solid var(--line);border-radius:10px"><b>Monthly overtime (last 12 months)</b>
    <table style="width:100%;margin-top:8px"><tr><th>Month</th><th>OT hours</th><th>Salary</th><th>Rate / h</th><th>OT amount</th></tr>${r.months.map(m=>`<tr><td>${esc(m.m)}</td><td>${fmtH(m.hours)}</td><td>${pfN(m.salary)}</td><td>${pfN(m.rate)}</td><td><b>${pfN(m.amount,c)}</b></td></tr>`).join("")||`<tr><td colspan="5" style="color:var(--mut);text-align:center">No overtime logged</td></tr>`}</table></div>
   <div class="card" style="padding:12px;border:1px solid var(--line);border-radius:10px"><b>Increment history</b>
@@ -2710,7 +2710,7 @@ $("#tlist").addEventListener("change",async e=>{if(!e.target.dataset.role)return
  let tries=0;const kick=()=>{if(me&&me.role){if(me.role!=="guest")open();return}if(++tries<40)setTimeout(kick,500)};setTimeout(kick,1200);
 })();
 load(true);
-const BUILD=364;
+const BUILD=365;
 $("#bld").textContent="Build "+BUILD;$("#bld").onclick=()=>location.reload();$("#ubl").textContent="↻ Build "+BUILD;$("#ubl").onclick=e=>{e.preventDefault();location.reload()};
 function chkBuild(b){const e=$("#bld"),u=$("#ubl");if(u){if(b&&+b!==BUILD){u.textContent="↻ Build "+b+" ready · tap to update";u.style.background="#fff4d6";u.style.color="#7a5200"}else{u.textContent="↻ Build "+BUILD;u.style.background="";u.style.color=""}}if(b&&+b!==BUILD){e.textContent="↻ Build "+b+" ready · tap to update";e.style.background="#fff4d6";e.style.color="#7a5200";e.style.opacity=1}else{e.textContent="Build "+BUILD;e.style.background="";e.style.color="";e.style.opacity=.8}}
 function setLive(ok){const l=$("#live");l.innerHTML=`<span style="color:${ok?"#22c55e":"#9ca3af"};text-shadow:${ok?"0 0 6px #22c55e":"none"}">●</span> ${ok?"Live":"Offline"}`;l.style.color=""}

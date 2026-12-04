@@ -1,5 +1,5 @@
 <?php
-const BUILD=364;
+const BUILD=365;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -751,9 +751,10 @@ function ensure_schema($db){
   $db->exec("CREATE TABLE IF NOT EXISTS user_photos(user_id INT NOT NULL PRIMARY KEY,mime VARCHAR(30) NOT NULL,data MEDIUMBLOB NOT NULL,updated_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   notices_ddl($db);
   photo_seed($db);photo_seed2($db);photo_seed3($db);
+  try{$q=$db->prepare("SELECT v FROM meta WHERE k='otdiv176'");$q->execute();if(!(int)$q->fetchColumn()){$db->prepare("INSERT INTO meta(k,v) VALUES('otdiv176',1) ON DUPLICATE KEY UPDATE v=1")->execute();$db->exec("ALTER TABLE user_profile ALTER ot_div SET DEFAULT 176");$db->exec("UPDATE user_profile SET ot_div=176 WHERE ot_div=208");}}catch(Throwable $e){}
   try{$q=$db->prepare("SELECT v FROM meta WHERE k='allot_backfill1'");$q->execute();if(!(int)$q->fetchColumn()){$db->prepare("INSERT INTO meta(k,v) VALUES('allot_backfill1',1) ON DUPLICATE KEY UPDATE v=1")->execute();ot_backfill($db);}}catch(Throwable $e){}
   if(!$db->query("SHOW COLUMNS FROM workspaces LIKE 'all_ot'")->fetch()){$db->exec("ALTER TABLE workspaces ADD all_ot TINYINT NOT NULL DEFAULT 0");$db->exec("UPDATE workspaces SET all_ot=1 WHERE name REGEXP 'DMC|Dynamic Modular'");} // every hour logged in this company counts as overtime; DMC starts switched on
-  $db->exec("CREATE TABLE IF NOT EXISTS user_profile(user_id INT PRIMARY KEY,phone VARCHAR(60) NOT NULL DEFAULT '',designation VARCHAR(100) NOT NULL DEFAULT '',joined DATE NULL,notes TEXT NULL,currency VARCHAR(8) NOT NULL DEFAULT 'BDT',ot_div DECIMAL(8,2) NOT NULL DEFAULT 208,ot_mult DECIMAL(6,2) NOT NULL DEFAULT 1) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $db->exec("CREATE TABLE IF NOT EXISTS user_profile(user_id INT PRIMARY KEY,phone VARCHAR(60) NOT NULL DEFAULT '',designation VARCHAR(100) NOT NULL DEFAULT '',joined DATE NULL,notes TEXT NULL,currency VARCHAR(8) NOT NULL DEFAULT 'BDT',ot_div DECIMAL(8,2) NOT NULL DEFAULT 176,ot_mult DECIMAL(6,2) NOT NULL DEFAULT 1) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $db->exec("CREATE TABLE IF NOT EXISTS user_salary(id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,eff_date DATE NOT NULL,amount DECIMAL(12,2) NOT NULL,note VARCHAR(255) NOT NULL DEFAULT '',created_by INT NULL,created_at DATETIME NOT NULL,KEY u(user_id,eff_date)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   if(!$db->query("SHOW COLUMNS FROM users LIKE 'active'")->fetch())$db->exec("ALTER TABLE users ADD active TINYINT NOT NULL DEFAULT 1");
   if(!$db->query("SHOW COLUMNS FROM workspaces LIKE 'rlogo'")->fetch())ddl_try($db,"ALTER TABLE workspaces ADD rlogo MEDIUMTEXT NULL");
@@ -1678,7 +1679,7 @@ case 'user_add':
   out(['ok'=>1]);
 case 'up_get': // individual user page (admin only: contains salary)
   admin();$id=(int)($in['id']??0);$q=$db->prepare("SELECT id,name,username,email,role FROM users WHERE id=?");$q->execute([$id]);$u=$q->fetch();if(!$u)out(['error'=>'User not found']);
-  $q=$db->prepare("SELECT phone,designation,joined,notes,currency,ot_div,ot_mult FROM user_profile WHERE user_id=?");$q->execute([$id]);$p=$q->fetch()?:['phone'=>'','designation'=>'','joined'=>null,'notes'=>'','currency'=>'BDT','ot_div'=>208,'ot_mult'=>1];
+  $q=$db->prepare("SELECT phone,designation,joined,notes,currency,ot_div,ot_mult FROM user_profile WHERE user_id=?");$q->execute([$id]);$p=$q->fetch()?:['phone'=>'','designation'=>'','joined'=>null,'notes'=>'','currency'=>'BDT','ot_div'=>176,'ot_mult'=>1];
   $q=$db->prepare("SELECT id,eff_date,amount,note FROM user_salary WHERE user_id=? ORDER BY eff_date DESC,id DESC");$q->execute([$id]);$sal=$q->fetchAll();
   $at=function($d)use($sal){foreach($sal as $s)if($s['eff_date']<=$d)return (float)$s['amount'];return null;};
   $div=max(1,(float)$p['ot_div']);$mult=(float)$p['ot_mult'];$cur=$at(date('Y-m-d'));
@@ -1697,7 +1698,7 @@ case 'ot_report': // overtime pay report (admin only): OT hours x (salary / hour
   $pf=[];foreach($db->query("SELECT user_id,designation,currency,ot_div,ot_mult FROM user_profile")->fetchAll() as $r)$pf[(int)$r['user_id']]=$r;
   $nm=[];foreach($db->query("SELECT id,name FROM users")->fetchAll() as $r)$nm[(int)$r['id']]=$r['name'];
   $rows=[];$tot=[];
-  foreach($byu as $uid2=>$ms){$p=$pf[$uid2]??['designation'=>'','currency'=>'BDT','ot_div'=>208,'ot_mult'=>1];$div=max(1,(float)$p['ot_div']);$mu=(float)$p['ot_mult'];$cu=$p['currency']?:'BDT';$h=0;$amt=0;$miss=false;$det=[];$lastsal=null;
+  foreach($byu as $uid2=>$ms){$p=$pf[$uid2]??['designation'=>'','currency'=>'BDT','ot_div'=>176,'ot_mult'=>1];$div=max(1,(float)$p['ot_div']);$mu=(float)$p['ot_mult'];$cu=$p['currency']?:'BDT';$h=0;$amt=0;$miss=false;$det=[];$lastsal=null;
     foreach($ms as $m=>$hh){$me2=date('Y-m-t',strtotime($m.'-01'));$sv=null;foreach($sal[$uid2]??[] as $x)if($x['eff_date']<=$me2){$sv=(float)$x['amount'];break;}
       $rt=$sv===null?null:round($sv/$div*$mu,2);$a=$rt===null?null:round($rt*$hh,2);$h+=$hh;if($a===null)$miss=true;else $amt+=$a;$lastsal=$sv;
       $det[]=['m'=>$m,'hours'=>round($hh,2),'salary'=>$sv,'rate'=>$rt,'amount'=>$a];}
@@ -1709,7 +1710,7 @@ case 'ot_report': // overtime pay report (admin only): OT hours x (salary / hour
 case 'up_save':
   admin();$id=(int)($in['id']??0);$q=$db->prepare("SELECT COUNT(*) FROM users WHERE id=?");$q->execute([$id]);if(!(int)$q->fetchColumn())out(['error'=>'User not found']);
   $jd=trim((string)($in['joined']??''));if($jd!==''&&!preg_match('/^\d{4}-\d{2}-\d{2}$/',$jd))out(['error'=>'Joining date is not valid']);
-  $div=(float)($in['ot_div']??208);$mu=(float)($in['ot_mult']??1);if($div<1||$div>744||$mu<0||$mu>10)out(['error'=>'Check the overtime settings']);
+  $div=(float)($in['ot_div']??176);$mu=(float)($in['ot_mult']??1);if($div<1||$div>744||$mu<0||$mu>10)out(['error'=>'Check the overtime settings']);
   $db->prepare("INSERT INTO user_profile(user_id,phone,designation,joined,notes,currency,ot_div,ot_mult) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE phone=VALUES(phone),designation=VALUES(designation),joined=VALUES(joined),notes=VALUES(notes),currency=VALUES(currency),ot_div=VALUES(ot_div),ot_mult=VALUES(ot_mult)")
     ->execute([$id,mb_substr(trim((string)($in['phone']??'')),0,60),mb_substr(trim((string)($in['designation']??'')),0,100),$jd?:null,mb_substr((string)($in['notes']??''),0,4000),mb_substr(strtoupper(trim((string)($in['currency']??'BDT'))?:'BDT'),0,8),$div,$mu]);out(['ok'=>1]);
 case 'up_sal_add':
