@@ -1,5 +1,5 @@
 <?php
-const BUILD=368;
+const BUILD=369;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -688,7 +688,7 @@ function wiki_seed_run($db,$uid){
   return ['n'=>$n,'err'=>''];
 }
 function ensure_schema($db){
-  if(!empty($_SESSION['schema_v46']))return;
+  if(!empty($_SESSION['schema_v47']))return;
   $db->exec("CREATE TABLE IF NOT EXISTS custom_cols(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(60) NOT NULL,ctype VARCHAR(10) NOT NULL DEFAULT 'text',options TEXT NULL,sort_no INT NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   if(!$db->query("SHOW COLUMNS FROM tasks LIKE 'extra'")->fetch())$db->exec("ALTER TABLE tasks ADD extra MEDIUMTEXT NULL");
   $db->exec("CREATE TABLE IF NOT EXISTS workspaces(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(80) NOT NULL,sort_no INT NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -761,7 +761,7 @@ function ensure_schema($db){
   if(!$db->query("SHOW COLUMNS FROM workspaces LIKE 'rlogo'")->fetch())ddl_try($db,"ALTER TABLE workspaces ADD rlogo MEDIUMTEXT NULL");
   try{$q=$db->prepare("SELECT v FROM meta WHERE k='rlogo_asusa'");$q->execute();if(!(int)$q->fetchColumn()){$db->prepare("INSERT INTO meta(k,v) VALUES('rlogo_asusa',1) ON DUPLICATE KEY UPDATE v=1")->execute();
     $db->prepare("UPDATE workspaces SET rlogo=? WHERE name REGEXP 'Allshelter *USA' AND (rlogo IS NULL OR rlogo='')")->execute(['data:image/png;base64,'.sr_rlogo_asusa()]);}}catch(Throwable $e){}
-  $_SESSION['schema_v46']=1;
+  $_SESSION['schema_v47']=1;
 }
 try{ensure_schema($db);}catch(Throwable $e){out(['error'=>'Database upgrade failed: '.$e->getMessage()]);}
 $q=$db->prepare("SELECT pref_view FROM users WHERE id=?");$q->execute([$uid]);$pv=$q->fetchColumn();$me['pref_view']=in_array($pv,['board','gantt'],true)?$pv:'list';
