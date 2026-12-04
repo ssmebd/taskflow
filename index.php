@@ -2585,14 +2585,14 @@ $("#lgx").onclick=()=>$("#lgdlg").close();$("#lgr").onclick=lgLoad;for(const i o
 let pfId=0;
 const pfN=(n,c)=>n==null?"—":(c?c+" ":"")+(+n).toLocaleString("en",{minimumFractionDigits:2,maximumFractionDigits:2});
 const pfPh=id=>{const e=$("#pfph");if(!e)return;e.style.backgroundImage="url(api.php?a=photo&id="+id+"&v="+Date.now()+")";e.textContent="";const im=new Image();im.onerror=()=>{e.style.backgroundImage="";e.textContent=avI(names[id]||$("#pft").textContent.replace("👤 ",""))};im.src="api.php?a=photo&id="+id+"&v="+Date.now()};
-async function pfOpen(id){pfId=id;try{const r=await api("up_get",{id}),u=r.user,p=r.profile,c=p.currency||"BDT";
+async function pfOpen(id){pfId=id;try{const r=await api("up_get",{id}),u=r.user,p=r.profile,c=/^[A-Za-z]{1,8}$/.test(p.currency||"")?p.currency:"BDT";
   $("#pft").textContent="👤 "+u.name;
   const rl={admin:"Admin",guest:"Guest",userplus:"User+"}[u.role]||"Member";
   $("#pfb").innerHTML=`<div class="card" style="padding:12px;border:1px solid var(--line);border-radius:10px;display:flex;gap:14px;align-items:center"><span id="pfph" style="width:84px;height:84px;border-radius:50%;flex:none;background:#e2e8f0 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:#475569"></span><div><b>Photo</b><div style="color:var(--mut);font-size:12px;margin:3px 0 8px">Shown next to the name across TaskFlow and GC Chat.</div><button id="pfphu">Upload photo</button> <button id="pfphr">Remove</button><input id="pfphf" type="file" accept="image/*" hidden></div></div>
   <div class="card" style="padding:12px;border:1px solid var(--line);border-radius:10px"><b>Details</b>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><small style="color:var(--mut)">Username</small><br>${esc(u.username||"")}</div><div><small style="color:var(--mut)">Email</small><br>${esc(u.email||"—")}</div><div><small style="color:var(--mut)">User type</small><br>${rl}</div><div></div>
    <label>Designation<input id="pfd" value="${ea(p.designation||"")}" maxlength="100"></label><label>Phone<input id="pfp" value="${ea(p.phone||"")}" maxlength="60"></label>
-   <label>Joining date<input id="pfj" type="date" value="${ea(p.joined||"")}"></label><label>Currency<input id="pfc" value="${ea(c)}" maxlength="8"></label>
+   <label>Joining date<input id="pfj" type="date" value="${ea(p.joined||"")}"></label><label>Currency<input id="pfc" value="${ea(c)}" maxlength="8" placeholder="BDT"></label>
    <label style="grid-column:1/-1">Notes<textarea id="pfno" rows="2">${esc(p.notes||"")}</textarea></label></div></div>
   <div class="card" style="padding:12px;border:1px solid var(--line);border-radius:10px"><b>Salary &amp; overtime rate</b>
    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px"><div><small style="color:var(--mut)">Current salary / month</small><br><b style="font-size:18px">${pfN(r.salary,c)}</b></div><div><small style="color:var(--mut)">Calculated OT rate / hour</small><br><b style="font-size:18px;color:#2563eb">${pfN(r.ot_rate,c)}</b></div><div><small style="color:var(--mut)">Rate = salary ÷ hours × multiplier</small></div>
@@ -2710,7 +2710,7 @@ $("#tlist").addEventListener("change",async e=>{if(!e.target.dataset.role)return
  let tries=0;const kick=()=>{if(me&&me.role){if(me.role!=="guest")open();return}if(++tries<40)setTimeout(kick,500)};setTimeout(kick,1200);
 })();
 load(true);
-const BUILD=367;
+const BUILD=368;
 $("#bld").textContent="Build "+BUILD;$("#bld").onclick=()=>location.reload();$("#ubl").textContent="↻ Build "+BUILD;$("#ubl").onclick=e=>{e.preventDefault();location.reload()};
 function chkBuild(b){const e=$("#bld"),u=$("#ubl");if(u){if(b&&+b!==BUILD){u.textContent="↻ Build "+b+" ready · tap to update";u.style.background="#fff4d6";u.style.color="#7a5200"}else{u.textContent="↻ Build "+BUILD;u.style.background="";u.style.color=""}}if(b&&+b!==BUILD){e.textContent="↻ Build "+b+" ready · tap to update";e.style.background="#fff4d6";e.style.color="#7a5200";e.style.opacity=1}else{e.textContent="Build "+BUILD;e.style.background="";e.style.color="";e.style.opacity=.8}}
 function setLive(ok){const l=$("#live");l.innerHTML=`<span style="color:${ok?"#22c55e":"#9ca3af"};text-shadow:${ok?"0 0 6px #22c55e":"none"}">●</span> ${ok?"Live":"Offline"}`;l.style.color=""}

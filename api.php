@@ -1,5 +1,5 @@
 <?php
-const BUILD=367;
+const BUILD=368;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -1699,7 +1699,7 @@ case 'ot_report': // overtime pay report (admin only): OT hours x (salary / hour
   $pf=[];foreach($db->query("SELECT user_id,designation,currency,ot_div,ot_mult FROM user_profile")->fetchAll() as $r)$pf[(int)$r['user_id']]=$r;
   $nm=[];foreach($db->query("SELECT id,name FROM users")->fetchAll() as $r)$nm[(int)$r['id']]=$r['name'];
   $rows=[];$tot=[];
-  foreach($byu as $uid2=>$ms){$p=$pf[$uid2]??['designation'=>'','currency'=>'BDT','ot_div'=>176,'ot_mult'=>1];$div=max(1,(float)$p['ot_div']);$mu=(float)$p['ot_mult'];$cu=$p['currency']?:'BDT';$h=0;$amt=0;$miss=false;$det=[];$lastsal=null;
+  foreach($byu as $uid2=>$ms){$p=$pf[$uid2]??['designation'=>'','currency'=>'BDT','ot_div'=>176,'ot_mult'=>1];$div=max(1,(float)$p['ot_div']);$mu=(float)$p['ot_mult'];$cu=preg_match('/^[A-Za-z]{1,8}$/',(string)$p['currency'])?$p['currency']:'BDT';$h=0;$amt=0;$miss=false;$det=[];$lastsal=null;
     foreach($ms as $m=>$hh){$me2=date('Y-m-t',strtotime($m.'-01'));$sv=null;foreach($sal[$uid2]??[] as $x)if($x['eff_date']<=$me2){$sv=(float)$x['amount'];break;}
       $rt=$sv===null?null:round($sv/$div*$mu,2);$a=$rt===null?null:round($rt*$hh,2);$h+=$hh;if($a===null)$miss=true;else $amt+=$a;$lastsal=$sv;
       $det[]=['m'=>$m,'hours'=>round($hh,2),'salary'=>$sv,'rate'=>$rt,'amount'=>$a];}
@@ -1711,9 +1711,10 @@ case 'ot_report': // overtime pay report (admin only): OT hours x (salary / hour
 case 'up_save':
   admin();$id=(int)($in['id']??0);$q=$db->prepare("SELECT COUNT(*) FROM users WHERE id=?");$q->execute([$id]);if(!(int)$q->fetchColumn())out(['error'=>'User not found']);
   $jd=trim((string)($in['joined']??''));if($jd!==''&&!preg_match('/^\d{4}-\d{2}-\d{2}$/',$jd))out(['error'=>'Joining date is not valid']);
+  $cur0=strtoupper(trim((string)($in['currency']??'BDT'))?:'BDT');if(!preg_match('/^[A-Z]{1,8}$/',$cur0))out(['error'=>'Currency must be letters, like BDT or AUD. Put the salary amount under Increment history.']);
   $div=(float)($in['ot_div']??176);$mu=(float)($in['ot_mult']??1);if($div<1||$div>744||$mu<0||$mu>10)out(['error'=>'Check the overtime settings']);
   $db->prepare("INSERT INTO user_profile(user_id,phone,designation,joined,notes,currency,ot_div,ot_mult) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE phone=VALUES(phone),designation=VALUES(designation),joined=VALUES(joined),notes=VALUES(notes),currency=VALUES(currency),ot_div=VALUES(ot_div),ot_mult=VALUES(ot_mult)")
-    ->execute([$id,mb_substr(trim((string)($in['phone']??'')),0,60),mb_substr(trim((string)($in['designation']??'')),0,100),$jd?:null,mb_substr((string)($in['notes']??''),0,4000),mb_substr(strtoupper(trim((string)($in['currency']??'BDT'))?:'BDT'),0,8),$div,$mu]);out(['ok'=>1]);
+    ->execute([$id,mb_substr(trim((string)($in['phone']??'')),0,60),mb_substr(trim((string)($in['designation']??'')),0,100),$jd?:null,mb_substr((string)($in['notes']??''),0,4000),$cur0,$div,$mu]);out(['ok'=>1]);
 case 'up_sal_add':
   admin();$id=(int)($in['id']??0);$d=(string)($in['date']??'');$am=round((float)($in['amount']??0),2);if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$d)||$am<=0||$am>1e9)out(['error'=>'Give a date and a salary amount']);
   $q=$db->prepare("SELECT COUNT(*) FROM users WHERE id=?");$q->execute([$id]);if(!(int)$q->fetchColumn())out(['error'=>'User not found']);
