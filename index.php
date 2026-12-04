@@ -725,7 +725,7 @@ html.indesk header .bk2{display:none!important}html.indesk body header{padding-r
  <div class="uh"><span>Full name</span><span>Username</span><span>Password</span><span>User type</span><span></span></div>
  <div id="tlist"></div>
  <small style="color:var(--mut)">Saved passwords are stored scrambled, so they cannot be shown. Type a new one and press Reset password.</small>
- <div class="acts"><button class="p" id="tnew">+ New user</button><span class="sp"></span><button id="tc">Close</button></div>
+ <div class="acts"><button class="p" id="tnew">+ New user</button><button id="otrb">💰 Overtime report</button><span class="sp"></span><button id="tc">Close</button></div>
 </dialog>
 <dialog id="acdlg" style="width:min(900px,96vw)"><b>Access Control</b> <small style="color:var(--mut)">choose what each person can do in each company. Admins always have full access everywhere; guests can only be view-only.</small><div id="acbody" style="overflow:auto;max-height:60vh;margin-top:8px"></div><div class="acts"><button class="p" id="acsave">Save access</button><span class="sp"></span><button id="acx">Close</button></div>
 </dialog>
@@ -758,6 +758,10 @@ html.indesk header .bk2{display:none!important}html.indesk body header{padding-r
  <div id="lgl" style="max-height:52vh;overflow:auto;margin-top:8px"></div>
  <small style="color:var(--mut)">Shows the latest 300 entries that match. Entries older than 90 days are removed automatically. Admin only.</small>
 </dialog>
+<dialog id="otdlg" style="width:min(900px,96vw);max-height:94vh;overflow:auto"><div class="acts"><b style="flex:1;font-size:17px">💰 Overtime report</b><button id="otcsv">CSV</button><button id="otprn">Print / PDF</button><button id="otx">Close</button></div>
+ <div class="acts" style="flex-wrap:wrap;align-items:end;margin-top:6px"><label>From<input type="date" id="otf"></label><label>To<input type="date" id="ott"></label><label>Company<select id="otw"></select></label><button id="otm0">This month</button><button id="otm1">Last month</button><button class="p" id="otgo">Show</button></div>
+ <div id="otb" style="margin-top:10px"></div>
+ <small style="color:var(--mut)">Pay = OT hours × OT rate. OT rate = monthly salary ÷ hours in a month × multiplier (set on each user's page). The salary used is the one in force at the end of each month.</small></dialog>
 <dialog id="pfdlg" style="width:min(760px,96vw);max-height:94vh;overflow:auto"><div class="acts"><b id="pft" style="flex:1;font-size:17px">User profile</b><button id="pfx">Close</button></div>
  <div id="pfb" style="display:grid;gap:14px;margin-top:10px"></div>
 </dialog>
@@ -2601,6 +2605,19 @@ async function pfOpen(id){pfId=id;try{const r=await api("up_get",{id}),u=r.user,
   <div class="acts"><span class="sp"></span><button class="p" id="pfsave">Save details</button></div>`;
   pfPh(u.id);
   if(!$("#pfdlg").open)$("#pfdlg").showModal()}catch(e){alert(e.message)}}
+
+let otD=null;const otN=(n,c)=>n==null?"—":(c?c+" ":"")+(+n).toLocaleString("en",{minimumFractionDigits:2,maximumFractionDigits:2});
+async function otLoad(){try{const f=$("#otf").value,t=$("#ott").value,w=$("#otw").value,r=await api("ot_report",{from:f,to:t,ws:+w||0});otD=r;$("#otf").value=r.from;$("#ott").value=r.to;
+  $("#otw").innerHTML='<option value="0">All companies</option>'+r.wss.map(x=>`<option value="${x.id}"${+x.id===+r.ws?" selected":""}>${esc(x.name)}</option>`).join("");
+  const tt=Object.entries(r.totals).map(([c,v])=>`<b>${esc(c)} ${otN(v)}</b>`).join(" &nbsp;·&nbsp; ")||"—";
+  $("#otb").innerHTML=`<div id="otp"><h3 style="margin:0 0 4px">Overtime report</h3><div style="color:var(--mut);margin-bottom:8px">${esc(r.from)} to ${esc(r.to)}${+r.ws?" · "+esc((r.wss.find(x=>+x.id===+r.ws)||{}).name||""):" · all companies"}</div>
+  <table style="width:100%"><tr><th>Name</th><th style="text-align:right">Salary / month</th><th style="text-align:right">OT rate / h</th><th style="text-align:right">OT hours</th><th style="text-align:right">OT payment</th></tr>${r.rows.map(x=>`<tr><td><b>${esc(x.name)}</b>${x.designation?`<br><small style="color:var(--mut)">${esc(x.designation)}</small>`:""}</td><td style="text-align:right">${otN(x.salary,x.currency)}</td><td style="text-align:right">${otN(x.rate,x.currency)}</td><td style="text-align:right">${fmtH(x.hours)}</td><td style="text-align:right"><b>${x.missing?'<span style="color:#dc2626" title="No salary set for part of this period">Set salary</span>':otN(x.amount,x.currency)}</b></td></tr>`).join("")||`<tr><td colspan="5" style="text-align:center;color:var(--mut)">No overtime logged in this period</td></tr>`}
+  <tr><td colspan="3" style="text-align:right"><b>Total</b></td><td style="text-align:right"><b>${fmtH(r.rows.reduce((a,x)=>a+x.hours,0))}</b></td><td style="text-align:right">${tt}</td></tr></table></div>`}catch(e){alert(e.message)}}
+const otMonth=k=>{const d=new Date(),y=d.getFullYear(),m=d.getMonth()-k,a=new Date(y,m,1),b=new Date(y,m+1,0),p=n=>String(n).padStart(2,"0"),f=x=>x.getFullYear()+"-"+p(x.getMonth()+1)+"-"+p(x.getDate());$("#otf").value=f(a);$("#ott").value=f(b);otLoad()};
+$("#otrb").onclick=()=>{$("#otf").value="";$("#ott").value="";$("#otw").value="0";$("#otdlg").showModal();otLoad()};
+$("#otx").onclick=()=>$("#otdlg").close();$("#otgo").onclick=otLoad;$("#otm0").onclick=()=>otMonth(0);$("#otm1").onclick=()=>otMonth(1);
+$("#otcsv").onclick=()=>{if(!otD)return;const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"',L=[["Name","Currency","Salary per month","OT rate per hour","OT hours","OT payment"].map(q).join(",")];for(const x of otD.rows)L.push([x.name,x.currency,x.salary??"",x.rate??"",x.hours,x.missing?"":x.amount].map(q).join(","));const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+L.join("\r\n")],{type:"text/csv"}));a.download="overtime-report-"+otD.from+"-to-"+otD.to+".csv";a.click()};
+$("#otprn").onclick=()=>{if(!otD)return;const w=window.open("","_blank");if(!w)return alert("Allow pop-ups to print");w.document.write("<!doctype html><meta charset=utf-8><title>Overtime report</title><style>body{font:13px Arial,sans-serif;margin:24px;color:#111}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px 8px}th{background:#e8eef7;text-align:left}@page{size:A4;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>"+$("#otp").innerHTML);w.document.close();w.focus();setTimeout(()=>w.print(),300)};
 $("#pfx").onclick=()=>$("#pfdlg").close();
 $("#pfdlg").addEventListener("change",async e=>{if(e.target.id!=="pfphf")return;const f=e.target.files[0];e.target.value="";if(!f)return;try{const bmp=await createImageBitmap(f),s=Math.min(bmp.width,bmp.height),c=document.createElement("canvas");c.width=c.height=256;c.getContext("2d").drawImage(bmp,(bmp.width-s)/2,(bmp.height-s)/2,s,s,0,0,256,256);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.85)),d=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(",")[1]);fr.readAsDataURL(b)}),j=await api("photo_set",{user:pfId,data:d});phs[pfId]=j.ph||1;pfPh(pfId)}catch(x){alert(x.message||"Could not use that picture")}});
 $("#pfdlg").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
@@ -2693,7 +2710,7 @@ $("#tlist").addEventListener("change",async e=>{if(!e.target.dataset.role)return
  let tries=0;const kick=()=>{if(me&&me.role){if(me.role!=="guest")open();return}if(++tries<40)setTimeout(kick,500)};setTimeout(kick,1200);
 })();
 load(true);
-const BUILD=363;
+const BUILD=364;
 $("#bld").textContent="Build "+BUILD;$("#bld").onclick=()=>location.reload();$("#ubl").textContent="↻ Build "+BUILD;$("#ubl").onclick=e=>{e.preventDefault();location.reload()};
 function chkBuild(b){const e=$("#bld"),u=$("#ubl");if(u){if(b&&+b!==BUILD){u.textContent="↻ Build "+b+" ready · tap to update";u.style.background="#fff4d6";u.style.color="#7a5200"}else{u.textContent="↻ Build "+BUILD;u.style.background="";u.style.color=""}}if(b&&+b!==BUILD){e.textContent="↻ Build "+b+" ready · tap to update";e.style.background="#fff4d6";e.style.color="#7a5200";e.style.opacity=1}else{e.textContent="Build "+BUILD;e.style.background="";e.style.color="";e.style.opacity=.8}}
 function setLive(ok){const l=$("#live");l.innerHTML=`<span style="color:${ok?"#22c55e":"#9ca3af"};text-shadow:${ok?"0 0 6px #22c55e":"none"}">●</span> ${ok?"Live":"Offline"}`;l.style.color=""}

@@ -1,5 +1,5 @@
 <?php
-const BUILD=363;
+const BUILD=364;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -1686,6 +1686,26 @@ case 'up_get': // individual user page (admin only: contains salary)
   foreach($q->fetchAll() as $r){$s=$at(date('Y-m-t',strtotime($r['m'].'-01')));$rt=$s===null?null:round($s/$div*$mult,2);$mo[]=['m'=>$r['m'],'hours'=>round((float)$r['h'],2),'salary'=>$s,'rate'=>$rt,'amount'=>$rt===null?null:round($rt*(float)$r['h'],2)];}
   $hist=[];$n=count($sal);foreach($sal as $i=>$s){$prev=$sal[$i+1]['amount']??null;$hist[]=['id'=>(int)$s['id'],'date'=>$s['eff_date'],'amount'=>(float)$s['amount'],'note'=>$s['note'],'change'=>$prev!==null?round((float)$s['amount']-(float)$prev,2):null,'pct'=>$prev!==null&&(float)$prev>0?round(((float)$s['amount']-(float)$prev)/(float)$prev*100,1):null];}
   out(['user'=>$u,'profile'=>$p,'salary'=>$cur,'ot_rate'=>$cur===null?null:round($cur/$div*$mult,2),'history'=>$hist,'months'=>$mo]);
+case 'ot_report': // overtime pay report (admin only): OT hours x (salary / hours-in-month x multiplier), salary taken as of each month end
+  admin();$f=(string)($in['from']??'');$t=(string)($in['to']??'');
+  if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$f)||!preg_match('/^\d{4}-\d{2}-\d{2}$/',$t)){$f=date('Y-m-01');$t=date('Y-m-t');}
+  if($t<$f)out(['error'=>'The end date is before the start date']);
+  $wsf=(int)($in['ws']??0);
+  $q=$db->prepare("SELECT l.user_id,DATE_FORMAT(l.work_date,'%Y-%m') m,SUM(l.hours) h FROM time_logs l WHERE l.kind='OT' AND l.work_date BETWEEN ? AND ?".($wsf?" AND l.ws_id=?":"")." GROUP BY l.user_id,m ORDER BY m");$q->execute($wsf?[$f,$t,$wsf]:[$f,$t]);$byu=[];
+  foreach($q->fetchAll() as $r)$byu[(int)$r['user_id']][$r['m']]=(float)$r['h'];
+  $sal=[];foreach($db->query("SELECT user_id,eff_date,amount FROM user_salary ORDER BY eff_date DESC,id DESC")->fetchAll() as $r)$sal[(int)$r['user_id']][]=$r;
+  $pf=[];foreach($db->query("SELECT user_id,designation,currency,ot_div,ot_mult FROM user_profile")->fetchAll() as $r)$pf[(int)$r['user_id']]=$r;
+  $nm=[];foreach($db->query("SELECT id,name FROM users")->fetchAll() as $r)$nm[(int)$r['id']]=$r['name'];
+  $rows=[];$tot=[];
+  foreach($byu as $uid2=>$ms){$p=$pf[$uid2]??['designation'=>'','currency'=>'BDT','ot_div'=>208,'ot_mult'=>1];$div=max(1,(float)$p['ot_div']);$mu=(float)$p['ot_mult'];$cu=$p['currency']?:'BDT';$h=0;$amt=0;$miss=false;$det=[];$lastsal=null;
+    foreach($ms as $m=>$hh){$me2=date('Y-m-t',strtotime($m.'-01'));$sv=null;foreach($sal[$uid2]??[] as $x)if($x['eff_date']<=$me2){$sv=(float)$x['amount'];break;}
+      $rt=$sv===null?null:round($sv/$div*$mu,2);$a=$rt===null?null:round($rt*$hh,2);$h+=$hh;if($a===null)$miss=true;else $amt+=$a;$lastsal=$sv;
+      $det[]=['m'=>$m,'hours'=>round($hh,2),'salary'=>$sv,'rate'=>$rt,'amount'=>$a];}
+    $rows[]=['id'=>$uid2,'name'=>$nm[$uid2]??'Former member','designation'=>$p['designation'],'currency'=>$cu,'salary'=>$lastsal,'rate'=>$lastsal===null?null:round($lastsal/$div*$mu,2),'hours'=>round($h,2),'amount'=>round($amt,2),'missing'=>$miss,'months'=>$det];
+    $tot[$cu]=($tot[$cu]??0)+$amt;}
+  usort($rows,fn($a,$b)=>strcmp($a['name'],$b['name']));
+  $wl=$db->query("SELECT id,name FROM workspaces ORDER BY name")->fetchAll();
+  out(['from'=>$f,'to'=>$t,'ws'=>$wsf,'wss'=>$wl,'rows'=>$rows,'totals'=>(object)array_map(fn($x)=>round($x,2),$tot)]);
 case 'up_save':
   admin();$id=(int)($in['id']??0);$q=$db->prepare("SELECT COUNT(*) FROM users WHERE id=?");$q->execute([$id]);if(!(int)$q->fetchColumn())out(['error'=>'User not found']);
   $jd=trim((string)($in['joined']??''));if($jd!==''&&!preg_match('/^\d{4}-\d{2}-\d{2}$/',$jd))out(['error'=>'Joining date is not valid']);
