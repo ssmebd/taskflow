@@ -975,8 +975,8 @@ function xCtl(c,v,mode){
   return `<input ${at} type="${c.ctype==="number"?"number":c.ctype==="date"?"date":"text"}"${c.ctype==="number"?' step="any"':""} value="${ea(v)}">`;
 }
 const today=()=>new Date().toISOString().slice(0,10);
-const dcell=(c,t)=>{const v=xv(t,c);return `<button type="button" class="drng ${v&&v<today()&&t.status!=="done"?"late":""}${v?"":" empty"}" data-rngx="x_${c.id}">${v?esc(fmtD(v)):"Set date"}</button>`};
-const late=t=>t.end_date&&t.end_date<today()&&t.status!=="done";
+const dcell=(c,t)=>{const v=xv(t,c);return `<button type="button" class="drng ${v&&v<today()&&t.status!=="done"&&t.status!=="review"?"late":""}${v?"":" empty"}" data-rngx="x_${c.id}">${v?esc(fmtD(v)):"Set date"}</button>`};
+const late=t=>t.end_date&&t.end_date<today()&&t.status!=="done"&&t.status!=="review";
 
 const syncFme=()=>{const f=$("#fme"),a=$("#fa");if(f&&a)f.classList.toggle("on",!!a.value&&String(a.value)===String(me.id))};
 function syncFilters(){
@@ -2685,7 +2685,7 @@ $("#tlist").addEventListener("change",async e=>{if(!e.target.dataset.role)return
  let tries=0;const kick=()=>{if(me&&me.role){if(me.role!=="guest")open();return}if(++tries<40)setTimeout(kick,500)};setTimeout(kick,1200);
 })();
 load(true);
-const BUILD=360;
+const BUILD=361;
 $("#bld").textContent="Build "+BUILD;$("#bld").onclick=()=>location.reload();$("#ubl").textContent="↻ Build "+BUILD;$("#ubl").onclick=e=>{e.preventDefault();location.reload()};
 function chkBuild(b){const e=$("#bld"),u=$("#ubl");if(u){if(b&&+b!==BUILD){u.textContent="↻ Build "+b+" ready · tap to update";u.style.background="#fff4d6";u.style.color="#7a5200"}else{u.textContent="↻ Build "+BUILD;u.style.background="";u.style.color=""}}if(b&&+b!==BUILD){e.textContent="↻ Build "+b+" ready · tap to update";e.style.background="#fff4d6";e.style.color="#7a5200";e.style.opacity=1}else{e.textContent="Build "+BUILD;e.style.background="";e.style.color="";e.style.opacity=.8}}
 function setLive(ok){const l=$("#live");l.innerHTML=`<span style="color:${ok?"#22c55e":"#9ca3af"};text-shadow:${ok?"0 0 6px #22c55e":"none"}">●</span> ${ok?"Live":"Offline"}`;l.style.color=""}

@@ -1,5 +1,5 @@
 <?php
-const BUILD=360;
+const BUILD=361;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -1083,7 +1083,7 @@ case 'morning_ack':
   $dueIds=array_map(fn($r)=>(int)$r['id'],$due);
   $q=$db->prepare("SELECT $cols FROM tasks t WHERE $mine AND t.status<>'done' AND t.ws_id IN($inl) AND COALESCE(t.start_date,t.end_date)<=? AND COALESCE(t.end_date,t.start_date)>=? ORDER BY (t.end_date IS NULL),t.end_date,t.id LIMIT 60");$q->execute([$uid,$uid,$td,$td]);
   $today=array_values(array_filter($q->fetchAll(),fn($r)=>!in_array((int)$r['id'],$dueIds,true)));
-  $od=[];$q=$db->prepare("SELECT $cols FROM tasks t WHERE $mine AND t.status<>'done' AND t.ws_id IN($inl) AND t.end_date<? ORDER BY t.end_date,t.id LIMIT 60");$q->execute([$uid,$uid,$lw?$lw:$td]);$od=array_values(array_filter($q->fetchAll(),fn($r)=>!in_array((int)$r['id'],$dueIds,true)));
+  $od=[];$q=$db->prepare("SELECT $cols FROM tasks t WHERE $mine AND t.status NOT IN('done','review') AND t.ws_id IN($inl) AND t.end_date<? ORDER BY t.end_date,t.id LIMIT 60");$q->execute([$uid,$uid,$lw?$lw:$td]);$od=array_values(array_filter($q->fetchAll(),fn($r)=>!in_array((int)$r['id'],$dueIds,true)));
   $st=[];foreach($db->query("SELECT ws_id,skey,name,color FROM statuses WHERE ws_id IN($inl) ORDER BY ws_id,sort_no,id")->fetchAll() as $r)$st[$r['ws_id']][]=['k'=>$r['skey'],'n'=>$r['name'],'c'=>$r['color']];
   $wn=[];foreach($WS as $w)$wn[$w['id']]=$w['name'];
   out(['show'=>true,'name'=>$me['name'],'hours'=>$hrs,'due'=>$due,'today'=>$today,'overdue'=>$od,'st'=>(object)$st,'ws'=>(object)$wn,'lw'=>$lw]);
@@ -1112,7 +1112,7 @@ case 'my_tasks':
   $tk=$q->fetchAll();$st=[];
   foreach($db->query("SELECT ws_id,skey,name,color FROM statuses WHERE ws_id IN($in)")->fetchAll() as $r)$st[$r['ws_id']][$r['skey']]=['n'=>$r['name'],'c'=>$r['color']];
   $wn=[];foreach($WS as $w)$wn[$w['id']]=$w['name'];
-  $cn=[];foreach($db->query("SELECT ws_id,COUNT(*) o,SUM(end_date IS NOT NULL AND end_date<CURDATE()) l FROM tasks WHERE status<>'done' AND ws_id IN($in) GROUP BY ws_id")->fetchAll() as $r)$cn[$r['ws_id']]=['open'=>(int)$r['o'],'late'=>(int)$r['l']];
+  $cn=[];foreach($db->query("SELECT ws_id,SUM(status<>'review') o,SUM(end_date IS NOT NULL AND end_date<CURDATE() AND status<>'review') l FROM tasks WHERE status<>'done' AND ws_id IN($in) GROUP BY ws_id")->fetchAll() as $r)$cn[$r['ws_id']]=['open'=>(int)$r['o'],'late'=>(int)$r['l']];
   out(['tasks'=>$tk,'st'=>(object)$st,'ws'=>(object)$wn,'cnt'=>(object)$cn]);
 case 'list':
   $ver=(int)$db->query("SELECT v FROM meta WHERE k='ver'")->fetchColumn();
@@ -1127,7 +1127,7 @@ case 'list':
     $as='COALESCE(a.start_date,a.end_date)';$ae='COALESCE(a.end_date,a.start_date)';$bs='COALESCE(b.start_date,b.end_date)';$be='COALESCE(b.end_date,b.start_date)';
     $cond=$ovs['hand']?"(($as<$be AND $bs<$ae) OR ($as=$ae AND $bs=$be AND $as=$bs))":"($as<=$be AND $bs<=$ae)";
     if($ovs['one'])$cond.=" AND $as<>$ae AND $bs<>$be";
-    $q=$db->prepare("SELECT a.id AS aid,b.title,b.ws_id,b.start_date,b.end_date FROM tasks a JOIN tasks b ON a.assigned_to=b.assigned_to AND a.id<>b.id WHERE a.ws_id=? AND a.assigned_to IS NOT NULL AND a.status<>'done' AND b.status<>'done' AND $as IS NOT NULL AND $bs IS NOT NULL AND $cond ORDER BY b.start_date LIMIT 5000");
+    $q=$db->prepare("SELECT a.id AS aid,b.title,b.ws_id,b.start_date,b.end_date FROM tasks a JOIN tasks b ON a.assigned_to=b.assigned_to AND a.id<>b.id WHERE a.ws_id=? AND a.assigned_to IS NOT NULL AND a.status NOT IN('done','review') AND b.status NOT IN('done','review') AND $as IS NOT NULL AND $bs IS NOT NULL AND $cond ORDER BY b.start_date LIMIT 5000");
     $q->execute([$W]);
     foreach($q->fetchAll() as $r){$ok=isset($wn[$r['ws_id']]);if(count($ov[$r['aid']]??[])>=8)continue;
       $ov[$r['aid']][]=['t'=>$ok?$r['title']:'A task in another workspace','w'=>($ok&&$r['ws_id']!=$W)?$wn[$r['ws_id']]:'','s'=>$r['start_date'],'e'=>$r['end_date']];}
