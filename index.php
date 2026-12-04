@@ -2588,7 +2588,7 @@ const pfPh=id=>{const e=$("#pfph");if(!e)return;e.style.backgroundImage="url(api
 async function pfOpen(id){pfId=id;try{const r=await api("up_get",{id}),u=r.user,p=r.profile,c=/^[A-Za-z]{1,8}$/.test(p.currency||"")?p.currency:"BDT";
   $("#pft").textContent="👤 "+u.name;
   const rl={admin:"Admin",guest:"Guest",userplus:"User+"}[u.role]||"Member";
-  $("#pfb").innerHTML=`<div class="card" style="padding:12px;border:1px solid var(--line);border-radius:10px;display:flex;gap:14px;align-items:center"><span id="pfph" style="width:84px;height:84px;border-radius:50%;flex:none;background:#e2e8f0 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:#475569"></span><div><b>Photo</b><div style="color:var(--mut);font-size:12px;margin:3px 0 8px">Shown next to the name across TaskFlow and GC Chat.</div><button id="pfphu">Upload photo</button> <button id="pfphr">Remove</button><input id="pfphf" type="file" accept="image/*" hidden></div></div>
+  $("#pfb").innerHTML=`<div class="card" style="padding:12px;border:1px solid var(--line);border-radius:10px;display:flex;gap:14px;align-items:center"><span id="pfph" style="width:84px;height:84px;border-radius:50%;flex:none;background:#e2e8f0 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:#475569"></span><div><b>Photo</b><div style="color:var(--mut);font-size:12px;margin:3px 0 8px">Shown next to the name across TaskFlow and GC Chat.</div><button id="pfphu">Upload photo</button> <button id="pfphs" title="Use the team photo from the GuruCADD website">Use from website</button> <button id="pfphr">Remove</button><input id="pfphf" type="file" accept="image/*" hidden></div></div>
   <div class="card" style="padding:12px;border:1px solid var(--line);border-radius:10px"><b>Details</b>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><small style="color:var(--mut)">Username</small><br>${esc(u.username||"")}</div><div><small style="color:var(--mut)">Email</small><br>${esc(u.email||"—")}</div><div><small style="color:var(--mut)">User type</small><br>${rl}</div><div></div>
    <label>Designation<input id="pfd" value="${ea(p.designation||"")}" maxlength="100"></label><label>Phone<input id="pfp" value="${ea(p.phone||"")}" maxlength="60"></label>
@@ -2622,6 +2622,7 @@ $("#pfx").onclick=()=>$("#pfdlg").close();
 $("#pfdlg").addEventListener("change",async e=>{if(e.target.id!=="pfphf")return;const f=e.target.files[0];e.target.value="";if(!f)return;try{const bmp=await createImageBitmap(f),s=Math.min(bmp.width,bmp.height),c=document.createElement("canvas");c.width=c.height=256;c.getContext("2d").drawImage(bmp,(bmp.width-s)/2,(bmp.height-s)/2,s,s,0,0,256,256);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.85)),d=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(",")[1]);fr.readAsDataURL(b)}),j=await api("photo_set",{user:pfId,data:d});phs[pfId]=j.ph||1;pfPh(pfId)}catch(x){alert(x.message||"Could not use that picture")}});
 $("#pfdlg").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
   if(b.id==="pfphu"){$("#pfphf").click();return}
+  if(b.id==="pfphs"){try{const j=await api("photo_site",{user:pfId});phs[pfId]=j.ph||1;pfPh(pfId)}catch(x){alert(x.message)}return}
   if(b.id==="pfphr"){try{await api("photo_set",{user:pfId,remove:1});delete phs[pfId];pfPh(pfId)}catch(x){alert(x.message)}return}
   try{if(b.id==="pfsave"){await api("up_save",{id:pfId,designation:$("#pfd").value,phone:$("#pfp").value,joined:$("#pfj").value,notes:$("#pfno").value,currency:$("#pfc").value,ot_div:+$("#pfdv").value,ot_mult:+$("#pfm").value});await pfOpen(pfId)}
   else if(b.id==="pfsadd"){await api("up_sal_add",{id:pfId,date:$("#pfsd").value,amount:+$("#pfsa").value,note:$("#pfsn").value});await pfOpen(pfId)}
@@ -2710,7 +2711,7 @@ $("#tlist").addEventListener("change",async e=>{if(!e.target.dataset.role)return
  let tries=0;const kick=()=>{if(me&&me.role){if(me.role!=="guest")open();return}if(++tries<40)setTimeout(kick,500)};setTimeout(kick,1200);
 })();
 load(true);
-const BUILD=369;
+const BUILD=370;
 $("#bld").textContent="Build "+BUILD;$("#bld").onclick=()=>location.reload();$("#ubl").textContent="↻ Build "+BUILD;$("#ubl").onclick=e=>{e.preventDefault();location.reload()};
 function chkBuild(b){const e=$("#bld"),u=$("#ubl");if(u){if(b&&+b!==BUILD){u.textContent="↻ Build "+b+" ready · tap to update";u.style.background="#fff4d6";u.style.color="#7a5200"}else{u.textContent="↻ Build "+BUILD;u.style.background="";u.style.color=""}}if(b&&+b!==BUILD){e.textContent="↻ Build "+b+" ready · tap to update";e.style.background="#fff4d6";e.style.color="#7a5200";e.style.opacity=1}else{e.textContent="Build "+BUILD;e.style.background="";e.style.color="";e.style.opacity=.8}}
 function setLive(ok){const l=$("#live");l.innerHTML=`<span style="color:${ok?"#22c55e":"#9ca3af"};text-shadow:${ok?"0 0 6px #22c55e":"none"}">●</span> ${ok?"Live":"Offline"}`;l.style.color=""}
