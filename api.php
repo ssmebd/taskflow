@@ -1,5 +1,5 @@
 <?php
-const BUILD=362;
+const BUILD=363;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -1116,7 +1116,7 @@ case 'my_tasks':
 case 'list':
   $ver=(int)$db->query("SELECT v FROM meta WHERE k='ver'")->fetchColumn();
   $names=[];foreach($db->query("SELECT id,name FROM users")->fetchAll() as $u)$names[$u['id']]=$u['name'];
-  $res=['build'=>BUILD,'inbox'=>inbox_sql($db,true)+notices_unread($db),'v'=>$ver,'me'=>$me,'ws'=>$WS,'w'=>$W,'level'=>$LV,'names'=>(object)$names,'users'=>[],'cols'=>[],'tasks'=>[]];
+  $res=['build'=>BUILD,'inbox'=>inbox_sql($db,true)+notices_unread($db),'v'=>$ver,'me'=>$me,'ws'=>$WS,'w'=>$W,'level'=>$LV,'names'=>(object)$names,'phs'=>(function()use($db){$p=[];try{foreach($db->query("SELECT user_id,UNIX_TIMESTAMP(updated_at) t FROM user_photos")->fetchAll() as $r)$p[(int)$r['user_id']]=(int)$r['t'];}catch(Throwable $e){}return (object)$p;})(),'users'=>[],'cols'=>[],'tasks'=>[]];
   if($W){
     $q=$db->prepare("SELECT id,name,role FROM users WHERE role='admin' OR (role<>'guest' AND id IN(SELECT user_id FROM ws_users WHERE ws_id=? AND level<>'view')) ORDER BY name");$q->execute([$W]);$res['users']=$q->fetchAll();
     $q=$db->prepare("SELECT * FROM tasks WHERE ws_id=? ORDER BY sort_no ASC,id DESC");$q->execute([$W]);$tasks=$q->fetchAll();

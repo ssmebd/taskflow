@@ -921,7 +921,7 @@ const act=async(a,d)=>{try{await api(a,d);await load(true)}catch(e){alert(e.mess
 async function load(force){
   try{const j=await api("list"),{v:jv,...rest}=j,s=JSON.stringify(rest);lastVer=jv;setLive(true);chkBuild(rest.build);if(s===last&&!force)return;
     last=s;if(!viewInit){viewInit=true;view=["board","gantt"].includes(j.me&&j.me.pref_view)?j.me.pref_view:"list";syncViewBtns()}
-    tasks=j.tasks;tasks.forEach(t=>{t.id=+t.id;t.co=(t.co||[]).map(Number)});ovl=j.overlaps||{};cmeta=j.cmeta||{};hoursMap=j.hours||{};try{const th=(j.me&&j.me.theme)||"";localStorage.setItem("tf_theme",th);applyTheme(th)}catch(e){}dtypes=j.dtypes||[];inboxN=+j.inbox||0;ovset=j.ovset||ovset;window.__drq=+j.drq||0;users=j.users;cols=j.cols||[];me=j.me;wss=j.ws||[];LV=j.level||"";SL=j.statuses||[];groups=orderGroups(j.groups||[]);try{G=localStorage.getItem("tf_g_"+W)||""}catch(e){G=""}if(G&&G!=="none"&&!groups.some(g=>g.id==G))G="";if(SL.length)ST=SL.map(x=>[x.k,x.name]);document.body.classList.toggle("ro",LV==="view");names=j.names||{};allUsers=j.allUsers||[];access=j.access||{};
+    tasks=j.tasks;tasks.forEach(t=>{t.id=+t.id;t.co=(t.co||[]).map(Number)});ovl=j.overlaps||{};cmeta=j.cmeta||{};hoursMap=j.hours||{};try{const th=(j.me&&j.me.theme)||"";localStorage.setItem("tf_theme",th);applyTheme(th)}catch(e){}dtypes=j.dtypes||[];inboxN=+j.inbox||0;ovset=j.ovset||ovset;window.__drq=+j.drq||0;users=j.users;cols=j.cols||[];me=j.me;wss=j.ws||[];LV=j.level||"";SL=j.statuses||[];groups=orderGroups(j.groups||[]);try{G=localStorage.getItem("tf_g_"+W)||""}catch(e){G=""}if(G&&G!=="none"&&!groups.some(g=>g.id==G))G="";if(SL.length)ST=SL.map(x=>[x.k,x.name]);document.body.classList.toggle("ro",LV==="view");names=j.names||{};phs=j.phs||{};allUsers=j.allUsers||[];access=j.access||{};
     if(j.w!==W){W=j.w;if(history.replaceState&&!HOME)history.replaceState(null,"","index.php"+(W?"?w="+W:""))}
     
     try{localStorage.setItem("tf_w",W)}catch(e){}
@@ -1690,7 +1690,9 @@ function openDlg(t,grp){
 const avPal=["#e11d48","#2563eb","#16a34a","#d97706","#7c3aed","#0891b2","#db2777","#65a30d","#ea580c","#4f46e5","#0d9488","#b91c1c","#9333ea","#0369a1","#ca8a04","#be185d","#15803d","#c2410c","#6d28d9","#047857"];
 const avC=n=>{const l=Object.entries(names||{}).map(([id,nm])=>({id:+id,name:nm})).sort((a,b)=>a.id-b.id),i=l.findIndex(u=>u.name===n);if(i>=0)return avPal[i%avPal.length];let h=0;for(const c of String(n||"?"))h=(h*31+c.charCodeAt(0))%avPal.length;return avPal[h]};
 const avI=n=>{const w=String(n||"?").trim().split(/\s+/);return(w.length>1?w[0][0]+w[w.length-1][0]:String(w[0]).slice(0,2)).toUpperCase()};
-const avHtml=(n,c="")=>`<span class="av ${c}" style="background:${avC(n)}" title="${ea(n)}">${esc(avI(n))}</span>`;
+let phs={};
+const avPh=n=>{for(const id in names)if(names[id]===n&&phs[id])return "api.php?a=photo&id="+id+"&v="+phs[id];return""};
+const avHtml=(n,c="")=>{const p=avPh(n);return `<span class="av ${c}" style="background:${p?`#ddd url(${p}) center/cover`:avC(n)}" title="${ea(n)}">${p?"":esc(avI(n))}</span>`};
 function dayLbl(d){const t=new Date(),k=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"),y=new Date(t.getTime()-864e5);
   return d===k(t)?"Today":d===k(y)?"Yesterday":new Date(d+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short",year:"numeric"})}
 function thrHtml(r){let last="",lu=0,out="";
@@ -2578,10 +2580,12 @@ $("#lgx").onclick=()=>$("#lgdlg").close();$("#lgr").onclick=lgLoad;for(const i o
 // ---- Individual user page (admin): details, salary, overtime rate, increment history ----
 let pfId=0;
 const pfN=(n,c)=>n==null?"—":(c?c+" ":"")+(+n).toLocaleString("en",{minimumFractionDigits:2,maximumFractionDigits:2});
+const pfPh=id=>{const e=$("#pfph");if(!e)return;e.style.backgroundImage="url(api.php?a=photo&id="+id+"&v="+Date.now()+")";e.textContent="";const im=new Image();im.onerror=()=>{e.style.backgroundImage="";e.textContent=avI(names[id]||$("#pft").textContent.replace("👤 ",""))};im.src="api.php?a=photo&id="+id+"&v="+Date.now()};
 async function pfOpen(id){pfId=id;try{const r=await api("up_get",{id}),u=r.user,p=r.profile,c=p.currency||"BDT";
   $("#pft").textContent="👤 "+u.name;
   const rl={admin:"Admin",guest:"Guest",userplus:"User+"}[u.role]||"Member";
-  $("#pfb").innerHTML=`<div class="card" style="padding:12px;border:1px solid var(--line);border-radius:10px"><b>Details</b>
+  $("#pfb").innerHTML=`<div class="card" style="padding:12px;border:1px solid var(--line);border-radius:10px;display:flex;gap:14px;align-items:center"><span id="pfph" style="width:84px;height:84px;border-radius:50%;flex:none;background:#e2e8f0 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:#475569"></span><div><b>Photo</b><div style="color:var(--mut);font-size:12px;margin:3px 0 8px">Shown next to the name across TaskFlow and GC Chat.</div><button id="pfphu">Upload photo</button> <button id="pfphr">Remove</button><input id="pfphf" type="file" accept="image/*" hidden></div></div>
+  <div class="card" style="padding:12px;border:1px solid var(--line);border-radius:10px"><b>Details</b>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><small style="color:var(--mut)">Username</small><br>${esc(u.username||"")}</div><div><small style="color:var(--mut)">Email</small><br>${esc(u.email||"—")}</div><div><small style="color:var(--mut)">User type</small><br>${rl}</div><div></div>
    <label>Designation<input id="pfd" value="${ea(p.designation||"")}" maxlength="100"></label><label>Phone<input id="pfp" value="${ea(p.phone||"")}" maxlength="60"></label>
    <label>Joining date<input id="pfj" type="date" value="${ea(p.joined||"")}"></label><label>Currency<input id="pfc" value="${ea(c)}" maxlength="8"></label>
@@ -2595,9 +2599,13 @@ async function pfOpen(id){pfId=id;try{const r=await api("up_get",{id}),u=r.user,
    <table style="width:100%;margin-top:8px"><tr><th>From date</th><th>Salary</th><th>Change</th><th>Note</th><th></th></tr>${r.history.map(h=>`<tr><td>${esc(h.date)}</td><td><b>${pfN(h.amount,c)}</b></td><td>${h.change==null?"Starting salary":(h.change>=0?"+":"")+pfN(h.change)+(h.pct==null?"":" ("+(h.pct>=0?"+":"")+h.pct+"%)")}</td><td>${esc(h.note||"")}</td><td><button data-pfsd="${h.id}" title="Delete this entry">🗑</button></td></tr>`).join("")||`<tr><td colspan="5" style="color:var(--mut);text-align:center">No salary recorded yet</td></tr>`}</table>
    <div style="display:grid;grid-template-columns:150px 140px 1fr auto;gap:6px;margin-top:8px;align-items:end"><label>From date<input id="pfsd" type="date"></label><label>New salary<input id="pfsa" type="number" min="0" step="0.01"></label><label>Note<input id="pfsn" maxlength="255" placeholder="e.g. Annual increment"></label><button class="p" id="pfsadd">Add</button></div></div>
   <div class="acts"><span class="sp"></span><button class="p" id="pfsave">Save details</button></div>`;
+  pfPh(u.id);
   if(!$("#pfdlg").open)$("#pfdlg").showModal()}catch(e){alert(e.message)}}
 $("#pfx").onclick=()=>$("#pfdlg").close();
+$("#pfdlg").addEventListener("change",async e=>{if(e.target.id!=="pfphf")return;const f=e.target.files[0];e.target.value="";if(!f)return;try{const bmp=await createImageBitmap(f),s=Math.min(bmp.width,bmp.height),c=document.createElement("canvas");c.width=c.height=256;c.getContext("2d").drawImage(bmp,(bmp.width-s)/2,(bmp.height-s)/2,s,s,0,0,256,256);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.85)),d=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(",")[1]);fr.readAsDataURL(b)}),j=await api("photo_set",{user:pfId,data:d});phs[pfId]=j.ph||1;pfPh(pfId)}catch(x){alert(x.message||"Could not use that picture")}});
 $("#pfdlg").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.id==="pfphu"){$("#pfphf").click();return}
+  if(b.id==="pfphr"){try{await api("photo_set",{user:pfId,remove:1});delete phs[pfId];pfPh(pfId)}catch(x){alert(x.message)}return}
   try{if(b.id==="pfsave"){await api("up_save",{id:pfId,designation:$("#pfd").value,phone:$("#pfp").value,joined:$("#pfj").value,notes:$("#pfno").value,currency:$("#pfc").value,ot_div:+$("#pfdv").value,ot_mult:+$("#pfm").value});await pfOpen(pfId)}
   else if(b.id==="pfsadd"){await api("up_sal_add",{id:pfId,date:$("#pfsd").value,amount:+$("#pfsa").value,note:$("#pfsn").value});await pfOpen(pfId)}
   else if(b.dataset.pfsd&&confirm("Delete this salary entry?")){await api("up_sal_del",{id:+b.dataset.pfsd});await pfOpen(pfId)}}catch(er){alert(er.message)}});
@@ -2685,7 +2693,7 @@ $("#tlist").addEventListener("change",async e=>{if(!e.target.dataset.role)return
  let tries=0;const kick=()=>{if(me&&me.role){if(me.role!=="guest")open();return}if(++tries<40)setTimeout(kick,500)};setTimeout(kick,1200);
 })();
 load(true);
-const BUILD=362;
+const BUILD=363;
 $("#bld").textContent="Build "+BUILD;$("#bld").onclick=()=>location.reload();$("#ubl").textContent="↻ Build "+BUILD;$("#ubl").onclick=e=>{e.preventDefault();location.reload()};
 function chkBuild(b){const e=$("#bld"),u=$("#ubl");if(u){if(b&&+b!==BUILD){u.textContent="↻ Build "+b+" ready · tap to update";u.style.background="#fff4d6";u.style.color="#7a5200"}else{u.textContent="↻ Build "+BUILD;u.style.background="";u.style.color=""}}if(b&&+b!==BUILD){e.textContent="↻ Build "+b+" ready · tap to update";e.style.background="#fff4d6";e.style.color="#7a5200";e.style.opacity=1}else{e.textContent="Build "+BUILD;e.style.background="";e.style.color="";e.style.opacity=.8}}
 function setLive(ok){const l=$("#live");l.innerHTML=`<span style="color:${ok?"#22c55e":"#9ca3af"};text-shadow:${ok?"0 0 6px #22c55e":"none"}">●</span> ${ok?"Live":"Offline"}`;l.style.color=""}
