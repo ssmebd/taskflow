@@ -388,6 +388,7 @@ body.home .tabs,body.home #dv,body.home #q,body.home #fs,body.home #fp,body.home
 .wktg{display:inline-block;padding:2px 9px;margin:2px 3px 2px 0;border-radius:11px;font-size:12px;background:var(--card);border:1px solid var(--line);color:var(--ink);cursor:pointer}.wktg:hover{border-color:var(--pri,#2563eb)}.wktg.on{background:var(--pri,#2563eb);color:#fff;border-color:transparent}.wktg i{font-style:normal;opacity:.55;margin-left:3px}
 #wkmain .wkcrumb{font-size:12.5px;color:var(--mut);margin-bottom:6px}#wkmain .wkcrumb a{color:var(--mut);cursor:pointer}#wkmain h1{margin:0 0 8px;font-size:28px;letter-spacing:-.02em}#wkmain .wkmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px;font-size:12px;color:var(--mut)}
 .wkart{max-width:820px;line-height:1.62;font-size:15px}.wkart h2{font-size:20px;margin:26px 0 8px;padding-bottom:5px;border-bottom:1px solid var(--line)}.wkart h3{font-size:16px;margin:18px 0 6px}.wkart p{margin:8px 0}.wkart ul,.wkart ol{padding-left:22px;margin:8px 0}.wkart li{margin:3px 0}.wkart code{background:var(--col);padding:1px 6px;border-radius:5px;font-size:13px}.wkart hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+.wktb2{display:flex;flex-wrap:wrap;gap:3px;align-items:center;position:sticky;top:0;z-index:5;background:var(--bg,#fff);border:1px solid var(--line);border-radius:12px;padding:5px 6px;box-shadow:0 2px 8px rgba(15,23,42,.06)}.wktb2 button{border:0;background:transparent;min-width:32px;height:32px;padding:0 8px;border-radius:8px;font-size:13px;cursor:pointer;color:inherit}.wktb2 button:hover{background:var(--col)}.wktb2 button.on{background:var(--pri,#2563eb);color:#fff}.wktb2 .sep{width:1px;height:20px;background:var(--line);margin:0 4px}.wkwy{min-height:46vh;border:1px solid var(--line);border-radius:12px;padding:20px 26px;background:#fff;outline:none;line-height:1.6;max-width:none}.wkwy:focus{border-color:var(--pri,#2563eb);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri,#2563eb) 18%,transparent)}.wkwy td,.wkwy th{min-width:70px}.wkwy figure{cursor:default}.wkwy blockquote .wkbt{user-select:none}
 .wkpal{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;background:var(--col)}.wkpm{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}.wkpm .on{background:var(--pri,#2563eb);color:#fff}.wkpc{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.wkpc [data-pc]:not(.wkpx){width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);padding:0}.wkpc input[type=color]{width:34px;height:30px;padding:0;border:0;background:none}.wkart mark{font-weight:600}
 .wkart table{border-collapse:collapse;margin:12px 0;font-size:14px;max-width:100%;display:block;overflow:auto}.wkart th,.wkart td{border:1px solid var(--line);padding:6px 11px;text-align:left}.wkart th{background:var(--col)}.wkart tr:nth-child(even) td{background:color-mix(in srgb,var(--col) 45%,transparent)}
 .wkart blockquote{margin:12px 0;padding:10px 14px;border-left:4px solid #94a3b8;background:var(--col);border-radius:0 10px 10px 0}.wkart blockquote.note{border-color:#2563eb;background:color-mix(in srgb,#2563eb 9%,var(--card))}.wkart blockquote.warn{border-color:#dc2626;background:color-mix(in srgb,#dc2626 9%,var(--card))}.wkart blockquote.tip{border-color:#16a34a;background:color-mix(in srgb,#16a34a 9%,var(--card))}.wkart blockquote.review{border-color:#d97706;background:color-mix(in srgb,#f59e0b 14%,var(--card))}.wkart blockquote .wkbt{display:block;font-weight:700;font-size:12px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:2px}
@@ -1599,7 +1600,7 @@ function mdI(s){s=esc(s);
   s=s.replace(/\{bg:([#\w]+):([^{}]+)\}/g,(m,c,x)=>{c=wkCol(c);return c?`<mark style="background:${c};color:${wkInk(c)};padding:0 4px;border-radius:3px">${x}</mark>`:m});
   s=s.replace(/\{([#\w]+):([^{}]+)\}/g,(m,c,x)=>{c=wkCol(c);return c?`<span style="color:${c}">${x}</span>`:m});
   s=s.replace(/!\[([^\]]*)\]\((wimg:\d+|https?:[^)\s]+)\)/g,(m,a,u)=>`<figure><img src="${u.startsWith("wimg:")?"api.php?a=wiki_img&id="+u.slice(5):u}" alt="${a}" loading="lazy" data-wz><figcaption>${a}</figcaption></figure>`);
-  s=s.replace(/\[([^\]]+)\]\(([^)]+)\)/g,(m,t,u)=>/^https?:/.test(u)?`<a href="${u}" target="_blank" rel="noopener">${t}</a>`:/^wiki:/.test(u)?`<a data-wkp="${ea(u.slice(5))}" style="color:var(--pri,#2563eb);cursor:pointer">${t}</a>`:m);
+  s=s.replace(/\[([^\]]+)\]\(([^)]+)\)/g,(m,t,u)=>/^https?:/.test(u)?`<a href="${u}" target="_blank" rel="noopener">${t}</a>`:/^wiki:/.test(u)?`<a data-wkp="${ea(u.slice(5).replace(/&amp;/g,"&"))}" style="color:var(--pri,#2563eb);cursor:pointer">${t}</a>`:m);
   return s.replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/(^|[^*\w])\*([^*]+)\*/g,"$1<i>$2</i>").replace(/`([^`]+)`/g,"<code>$1</code>")}
 function wkTd(c,th){let f="";c=c.replace(/\s*\{cell:([#\w]+)\}\s*/,(m,x)=>{f=wkCol(x);return " "});c=c.trim();const tg=th?"th":"td";return f?`<${tg} style="background:${f};color:${wkInk(f)}">${mdI(c)}</${tg}>`:`<${tg}>${mdI(c)}</${tg}>`}
 function mdR(src){const L=String(src||"").replace(/\r/g,"").split("\n"),o=[],toc=[];let i=0,n=0;
@@ -1642,18 +1643,75 @@ function wkDraw(){const q=$("#wkq").value.trim().toLowerCase(),cats=wkCats(),tag
   M.innerHTML=`<div class="wkhome"><h1>Wiki</h1><div style="color:var(--mut)">${wkPages.length} pages in ${cats.length} categories. Search above, browse a category, or pick a tag on the left.</div>${wkToast?`<div class="wkart"><blockquote class="tip">${esc(wkToast)}</blockquote></div>`:""}<div class="wkgrid">${cats.map(([c,l],i)=>`<div class="wkcard" data-cat="${ea(c)}"><span class="ic">${ic[i%ic.length]}</span><b>${esc(c)}</b><small>${l.length} page${l.length===1?"":"s"}: ${l.slice(0,3).map(p=>esc(p.title)).join(", ")}${l.length>3?"\u2026":""}</small></div>`).join("")||'<div class="empty">No pages yet. Add the first one with + New page.</div>'}</div>${rec.length?`<h3 style="margin:22px 0 6px">Recently updated</h3>${rec.map(p=>`<a class="wkl" data-id="${p.id}" style="color:var(--pri,#2563eb)">${esc(p.title)} <span style="color:var(--mut);font-size:12px">\u00B7 ${esc(p.cat||"General")}</span></a>`).join("")}`:""}</div>`}
 function wkDrawEdit(){const e=wkEd,cats=[...new Set(wkPages.map(p=>p.cat||"General"))],tg=wkTags();
   $("#wkmain").innerHTML=`<div class="wked"><h1 style="font-size:20px">${e.id?"Edit page":"New page"}</h1><label>Title</label><input id="wke_t" maxlength="150" value="${ea(e.title)}"><div class="two"><div><label>Category (group)</label><input id="wke_c" list="wke_cl" maxlength="80" value="${ea(e.cat)}" placeholder="e.g. Covers & Fabric"><datalist id="wke_cl">${cats.map(c=>`<option value="${ea(c)}">`).join("")}</datalist></div><div><label>Tags (comma separated)</label><input id="wke_g" list="wke_gl" value="${ea(e.tags)}" placeholder="e.g. chemset, bolts, M16"><datalist id="wke_gl">${tg.map(t=>`<option value="${ea(t.t)}">`).join("")}</datalist></div></div>
-   <label>Content</label><div class="wktb"><button type="button" data-ins="## ">H2</button><button type="button" data-ins="### ">H3</button><button type="button" data-ins="**|**">Bold</button><button type="button" data-ins="- ">List</button><button type="button" data-ins="1. ">Numbered</button><button type="button" data-ins="\n| Col A | Col B |\n|---|---|\n| | |\n">Table</button><button type="button" data-ins="> [!note] ">Note</button><button type="button" data-ins="> [!warn] ">Warning</button><button type="button" data-ins="> [!tip] ">Tip</button><button type="button" id="wke_col">\u{1F3A8} Colour</button><button type="button" id="wke_img">\u{1F5BC} Image</button><button type="button" id="wke_pv">Preview</button><input type="file" id="wke_f" accept="image/*" hidden></div>
-   <div id="wke_pal" class="wkpal" hidden><div class="wkpm"><button type="button" data-pm="t" class="on">Text colour</button><button type="button" data-pm="b">Highlight text</button><button type="button" data-pm="c">Fill table cell</button></div><div class="wkpc">${Object.entries(WKC).map(([n,h])=>`<button type="button" data-pc="${n}" title="${n}" style="background:${h}"></button>`).join("")}<input type="color" id="wke_cc" value="#2563eb" title="Any colour"><button type="button" data-pc="" class="wkpx" title="Remove the cell fill">No fill</button></div><small>Select the words first (Text colour / Highlight), or click inside a table cell (Fill table cell).</small></div>
-   <textarea id="wke_b">${esc(e.body)}</textarea><div id="wke_p" class="wkart" hidden></div>
-   <div class="acts" style="position:static;border:0;margin:0;padding:0"><button id="wke_d" class="danger" style="${e.id?"":"visibility:hidden"}">Delete</button><span class="sp"></span><button id="wke_x">Cancel</button><button class="p" id="wke_s">Save page</button></div><small style="color:var(--mut)">Tip: link to another page with [text](wiki:Page title). Images show with a caption.</small></div>`;$("#wkmain").scrollTop=0}
-function wkApplyCol(c){const ta=$("#wke_b"),mode=wkd.dataset.pm||"t",a=ta.selectionStart,b=ta.selectionEnd,v=ta.value;
-  if(mode==="c"){const ls=v.lastIndexOf("\n",a-1)+1;let le=v.indexOf("\n",a);if(le<0)le=v.length;const line=v.slice(ls,le);
-    if(!line.trim().startsWith("|")){alert("Click inside a table cell first");return}
-    const rel=a-ls,pi=[];for(let k=0;k<line.length;k++)if(line[k]==="|")pi.push(k);
-    let ci=-1;for(let k=0;k<pi.length-1;k++)if(rel>pi[k]&&rel<=pi[k+1]){ci=k;break}
-    if(ci<0)ci=Math.max(0,pi.length-2);const s0=pi[ci]+1,e0=pi[ci+1]!==undefined?pi[ci+1]:line.length;let cell=line.slice(s0,e0).replace(/\s*\{cell:[#\w]+\}\s*/g," ").replace(/\s+$/,"").replace(/^\s+/,"");
-    if(c)cell+=" {cell:"+c+"}";const nl=line.slice(0,s0)+" "+cell+" "+line.slice(e0);ta.value=v.slice(0,ls)+nl+v.slice(le);ta.focus();return}
-  if(!c)return;const sel=v.slice(a,b)||"text";ta.setRangeText(mode==="b"?"{bg:"+c+":"+sel+"}":"{"+c+":"+sel+"}",a,b,"end");ta.focus()}
+   <label>Content</label>
+   <div class="wktb2">
+    <button type="button" data-cmd="h2" title="Heading"><b>H</b>2</button><button type="button" data-cmd="h3" title="Sub-heading"><b>H</b>3</button><button type="button" data-cmd="p" title="Normal text">\u00b6</button><span class="sep"></span>
+    <button type="button" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button><button type="button" id="wke_col" title="Colour: text, highlight or table cell">\u{1F3A8}</button><span class="sep"></span>
+    <button type="button" data-cmd="ul" title="Bullet list">\u2022 List</button><button type="button" data-cmd="ol" title="Numbered list">1. List</button><span class="sep"></span>
+    <button type="button" data-cmd="table" title="Insert a table">\u25a6 Table</button><button type="button" data-cmd="tr+" title="Add a row below">+Row</button><button type="button" data-cmd="tc+" title="Add a column on the right">+Col</button><button type="button" data-cmd="tr-" title="Delete this row">\u2212Row</button><button type="button" data-cmd="tc-" title="Delete this column">\u2212Col</button><span class="sep"></span>
+    <button type="button" data-cmd="note" title="Note box">\u2139 Note</button><button type="button" data-cmd="warn" title="Warning box">\u26a0 Warning</button><button type="button" data-cmd="tip" title="Tip box">\u{1F4A1} Tip</button><span class="sep"></span>
+    <button type="button" data-cmd="link" title="Link to a wiki page or website">\u{1F517} Link</button><button type="button" id="wke_img" title="Insert a picture">\u{1F5BC} Image</button><button type="button" data-cmd="hr" title="Divider line">\u2014</button><span class="sep"></span>
+    <button type="button" data-cmd="undo" title="Undo">\u21b6</button><button type="button" data-cmd="redo" title="Redo">\u21b7</button><button type="button" id="wke_src" class="srcb" title="Show the plain text code">&lt;/&gt; Source</button><input type="file" id="wke_f" accept="image/*" hidden></div>
+   <div id="wke_pal" class="wkpal" hidden><div class="wkpm"><button type="button" data-pm="t" class="on">Text colour</button><button type="button" data-pm="b">Highlight text</button><button type="button" data-pm="c">Fill table cell</button></div><div class="wkpc">${Object.entries(WKC).map(([n,h])=>`<button type="button" data-pc="${n}" title="${n}" style="background:${h}"></button>`).join("")}<input type="color" id="wke_cc" value="#2563eb" title="Any colour"><button type="button" data-pc="" class="wkpx" title="Clear the colour">Clear</button></div><small>Select words (Text colour / Highlight), or click inside a table cell (Fill table cell).</small></div>
+   <div id="wke_w" class="wkart wkwy" contenteditable="true" spellcheck="true"></div>
+   <textarea id="wke_b" hidden>${esc(e.body)}</textarea><div id="wke_p" class="wkart" hidden></div>
+   <div class="acts" style="position:static;border:0;margin:0;padding:0"><button id="wke_d" class="danger" style="${e.id?"":"visibility:hidden"}">Delete</button><span class="sp"></span><button id="wke_x">Cancel</button><button class="p" id="wke_s">Save page</button></div><small style="color:var(--mut)">Write like in Word: use the buttons above. Use Source to see or edit the plain text code. Paste a picture to add it.</small></div>`;$("#wke_w").innerHTML=wkToHtml(e.body);$("#wkmain").scrollTop=0}
+const wkToHtml=md=>mdR(md).html.replace(/<figure>/g,'<figure contenteditable="false">');
+const wkHex=c=>{const m=String(c||"").match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);if(m){if(m[4]!==undefined&&+m[4]===0)return"";return"#"+[m[1],m[2],m[3]].map(x=>(+x).toString(16).padStart(2,"0")).join("")}return/^#[0-9a-f]{6}$/i.test(c)?c.toLowerCase():""};
+const wkNm=h=>{for(const k in WKC)if(WKC[k]===h)return k;return h};
+function wkInl(n){let o="";n.childNodes.forEach(c=>{if(c.nodeType===3){o+=c.nodeValue.replace(/ /g," ").replace(/\|/g,"¦");return}if(c.nodeType!==1)return;const g=c.tagName;if(g==="BR"){o+="\n";return}
+  let x=wkInl(c);if(!x.trim()&&g!=="BR"){o+=x;return}
+  if(g==="B"||g==="STRONG"||(c.style&&/^(bold|[6-9]00)$/.test(c.style.fontWeight)&&g!=="MARK"))x="**"+x.trim()+"**";
+  else if(g==="I"||g==="EM"||(c.style&&c.style.fontStyle==="italic"))x="*"+x.trim()+"*";
+  else if(g==="CODE")x="`"+x+"`";
+  else if(g==="A"){const u=c.getAttribute("data-wkp");x=u?`[${x}](wiki:${u})`:(/^https?:/.test(c.getAttribute("href")||"")?`[${x}](${c.getAttribute("href")})`:x)}
+  if(c.style){const bg=wkHex(c.style.backgroundColor),fg=wkHex(c.style.color);if(bg&&bg!=="#ffffff"&&!/\n/.test(x))x=`{bg:${wkNm(bg)}:${x}}`;if(fg&&fg!=="#111827"&&!/\n/.test(x))x=`{${wkNm(fg)}:${x}}`}
+  o+=x});return o}
+const wkBlockTags=/^(P|DIV|H[1-6]|UL|OL|TABLE|BLOCKQUOTE|HR|FIGURE|PRE)$/;
+function wkBlk(n){const out=[];const para=buf=>{const s=buf.replace(/\n{3,}/g,"\n\n").trim();if(s)out.push(s)};let buf="";
+  n.childNodes.forEach(c=>{if(c.nodeType===3){buf+=c.nodeValue.replace(/ /g," ");return}if(c.nodeType!==1)return;const g=c.tagName;
+    if(!wkBlockTags.test(g)){buf+=wkInl({childNodes:[c]});return}
+    para(buf);buf="";
+    if(/^H[12]$/.test(g))out.push("## "+wkInl(c).replace(/\n+/g," ").trim());
+    else if(/^H[3-6]$/.test(g))out.push("### "+wkInl(c).replace(/\n+/g," ").trim());
+    else if(g==="HR")out.push("---");
+    else if(g==="UL"||g==="OL"){out.push([...c.children].filter(l=>l.tagName==="LI").map((l,i)=>(g==="OL"?(i+1)+". ":"- ")+wkInl(l).replace(/\n+/g," ").trim()).join("\n"))}
+    else if(g==="TABLE"){const rows=[...c.querySelectorAll("tr")].map(r=>[...r.children].filter(k=>/^T[DH]$/.test(k.tagName)).map(k=>{let s=wkInl(k).replace(/\n+/g," ").trim();const f=wkHex(k.style.backgroundColor);return f?(s+" {cell:"+wkNm(f)+"}").trim():s})).filter(r=>r.length);
+      if(rows.length){const w=Math.max(...rows.map(r=>r.length));rows.forEach(r=>{while(r.length<w)r.push("")});out.push(rows.map((r,i)=>"| "+r.join(" | ")+" |"+(i===0?"\n|"+r.map(()=>"---").join("|")+"|":"")).join("\n"))}}
+    else if(g==="BLOCKQUOTE"){const k=(c.className.match(/\b(note|warn|tip|review)\b/)||[])[1]||"",cl=c.cloneNode(true);cl.querySelectorAll(".wkbt").forEach(z=>z.remove());const x=wkInl(cl).trim();out.push(("> "+(k?"[!"+k+"] ":"")+x).replace(/\n/g,"\n> "))}
+    else if(g==="FIGURE"){const im=c.querySelector("img");if(im){let u=im.getAttribute("src")||"";const m=u.match(/wiki_img&id=(\d+)/);if(m)u="wimg:"+m[1];const cp=(c.querySelector("figcaption")||{textContent:im.alt||""}).textContent.trim().replace(/[\[\]]/g,"");out.push(`![${cp}](${u})`)}}
+    else if(g==="PRE")out.push(c.textContent.trim());
+    else{if([...c.children].some(k=>wkBlockTags.test(k.tagName)))out.push(...wkBlk(c));else para(wkInl(c))}});
+  para(buf);return out}
+const wkFromHtml=el=>wkBlk(el).join("\n\n");
+const wkBody=()=>{const w=$("#wke_w");return w.hidden?$("#wke_b").value:wkFromHtml(w)};
+let wkRange=null;document.addEventListener("selectionchange",()=>{const w=$("#wke_w");if(!w||w.hidden)return;const s=getSelection();if(s.rangeCount&&w.contains(s.anchorNode))wkRange=s.getRangeAt(0).cloneRange()});
+function wkFocus(){const w=$("#wke_w");w.focus();if(wkRange){const s=getSelection();s.removeAllRanges();s.addRange(wkRange)}document.execCommand("styleWithCSS",false,true);document.execCommand("defaultParagraphSeparator",false,"p")}
+const wkCell=()=>{const s=getSelection();let n=s.anchorNode;if(!n)return null;n=n.nodeType===3?n.parentElement:n;const w=$("#wke_w");const c=n&&n.closest("td,th");return c&&w.contains(c)?c:null};
+function wkApplyCol(c){const mode=wkd.dataset.pm||"t";wkFocus();
+  if(mode==="c"){const cell=wkCell();if(!cell){alert("Click inside a table cell first");return}const h=WKC[c]||(c&&/^#/.test(c)?c:"");cell.style.backgroundColor=h||"";cell.style.color=h?wkInk(h):"";if(!cell.getAttribute("style"))cell.removeAttribute("style");return}
+  if(!c){document.execCommand("removeFormat");return}const h=WKC[c]||c;document.execCommand(mode==="b"?"hiliteColor":"foreColor",false,h)}
+function wkBlockOf(){const w=$("#wke_w");const s=getSelection();let n=s.anchorNode;if(!n)return null;n=n.nodeType===3?n.parentElement:n;while(n&&n.parentElement!==w)n=n.parentElement;return n}
+function wkTable(){return`<table><tr><th>Column A</th><th>Column B</th><th>Column C</th></tr>${"<tr><td><br></td><td><br></td><td><br></td></tr>".repeat(2)}</table><p><br></p>`}
+async function wkCmd(cmd){const w=$("#wke_w");wkFocus();const ex=(c,v)=>document.execCommand(c,false,v);
+  if(cmd==="h2"||cmd==="h3"){const b=wkBlockOf();ex("formatBlock",b&&b.tagName===cmd.toUpperCase()?"<p>":"<"+cmd+">")}
+  else if(cmd==="p")ex("formatBlock","<p>");
+  else if(cmd==="bold")ex("bold");else if(cmd==="italic")ex("italic");
+  else if(cmd==="ul")ex("insertUnorderedList");else if(cmd==="ol")ex("insertOrderedList");
+  else if(cmd==="hr")ex("insertHorizontalRule");
+  else if(cmd==="undo")ex("undo");else if(cmd==="redo")ex("redo");
+  else if(cmd==="table"){const s=getSelection();if(s.rangeCount&&!s.isCollapsed)s.collapseToEnd();ex("insertHTML",wkTable())}
+  else if(/^t[rc][+-]$/.test(cmd)){const cell=wkCell();if(!cell){alert("Click inside a table cell first");return}const tr=cell.parentElement,tb=tr.closest("table"),ci=[...tr.children].indexOf(cell);
+    if(cmd==="tr+"){const n=tr.cloneNode(true);n.querySelectorAll("th,td").forEach(k=>{const d=document.createElement("td");d.innerHTML="<br>";k.replaceWith(d)});tr.after(n)}
+    else if(cmd==="tr-"){if(tb.rows.length<=1)tb.remove();else tr.remove()}
+    else if(cmd==="tc+"){[...tb.rows].forEach(r=>{const k=r.children[ci],d=document.createElement(k&&k.tagName==="TH"?"th":"td");d.innerHTML="<br>";k?k.after(d):r.append(d)})}
+    else{if(tr.children.length<=1)tb.remove();else [...tb.rows].forEach(r=>r.children[ci]&&r.children[ci].remove())}}
+  else if(cmd==="note"||cmd==="warn"||cmd==="tip"){const b=wkBlockOf();if(!b)return;const lab={note:"Note",warn:"Warning",tip:"Tip"}[cmd];
+    if(b.tagName==="BLOCKQUOTE"){const had=b.classList.contains(cmd);const p=document.createElement("p");p.innerHTML=b.innerHTML.replace(/<span class="wkbt">.*?<\/span>/,"");if(had){b.replaceWith(p)}else{b.className=cmd;const sp=b.querySelector(".wkbt");if(sp)sp.textContent=lab}}
+    else if(/^(P|DIV|H[1-6])$/.test(b.tagName)){const q=document.createElement("blockquote");q.className=cmd;q.innerHTML='<span class="wkbt" contenteditable="false">'+lab+"</span>"+(b.innerHTML||"<br>");b.replaceWith(q)}}
+  else if(cmd==="link"){const sel=String(getSelection()).trim();if(!sel){alert("Select the words to turn into a link first");return}const u=(await ask("Wiki page title, or a web address (https://…)",""))||"";if(!u.trim())return;wkFocus();
+    if(/^https?:/i.test(u.trim()))ex("createLink",u.trim());else ex("insertHTML",`<a data-wkp="${ea(u.trim())}" style="color:var(--pri,#2563eb);cursor:pointer">${esc(sel)}</a>`)}}
+function wkFig(id,cap){return`<figure contenteditable="false"><img src="api.php?a=wiki_img&id=${id}" alt="${ea(cap)}" loading="lazy" data-wz><figcaption>${esc(cap)}</figcaption></figure><p><br></p>`}
 $("#wkdlg").addEventListener("input",e=>{if(e.target.id==="wke_cc")wkApplyCol(e.target.value)});
 async function wkImgUp(f){if(!f)return null;let d=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});
   if(f.size>1500000&&/^image\/(png|jpeg|webp)/.test(f.type)){d=await new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1600/im.width),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.86))};im.onerror=()=>res(d);im.src=d})}
@@ -1671,17 +1729,21 @@ wkd.addEventListener("click",async e=>{const t=e.target;
   const wp=t.closest("[data-wkp]");if(wp){const nm=wp.dataset.wkp.toLowerCase(),f=wkPages.find(p=>p.title.toLowerCase()===nm);if(f)wkSetCur(f.id);return}
   const id=t.closest("[data-id]");if(id&&!t.closest("details summary")){wkSetCur(+id.dataset.id);return}
   if(t.closest("#wkedit")){const p=wkPages.find(x=>x.id==wkCur);if(p){wkEd={id:p.id,title:p.title,cat:p.cat||"",tags:p.tags||"",body:p.body||""};wkDraw()}return}
-  const ins=t.closest("[data-ins]");if(ins){const ta=$("#wke_b"),v=ins.dataset.ins.replace(/\\n/g,"\n"),a=ta.selectionStart,b=ta.selectionEnd,sel=ta.value.slice(a,b);const ins2=v.includes("|**")||v==="**|**"?"**"+(sel||"text")+"**":v+sel;ta.setRangeText(ins2,a,b,"end");ta.focus();return}
+  const cm=t.closest("[data-cmd]");if(cm){wkCmd(cm.dataset.cmd);return}
   if(t.closest("#wke_col")){$("#wke_pal").hidden=!$("#wke_pal").hidden;return}
   const pm=t.closest("[data-pm]");if(pm){wkd.dataset.pm=pm.dataset.pm;wkd.querySelectorAll("[data-pm]").forEach(b=>b.classList.toggle("on",b===pm));return}
   const pc=t.closest("[data-pc]");if(pc){wkApplyCol(pc.dataset.pc);return}
   if(t.closest("#wke_img")){$("#wke_f").click();return}
-  if(t.closest("#wke_pv")){const pv=$("#wke_p"),on=pv.hidden;pv.hidden=!on;$("#wke_b").hidden=on;if(on)pv.innerHTML=mdR($("#wke_b").value).html;t.closest("#wke_pv").textContent=on?"Edit":"Preview";return}
+  if(t.closest("#wke_src")){const w=$("#wke_w"),ta=$("#wke_b");if(w.hidden){w.innerHTML=wkToHtml(ta.value);w.hidden=false;ta.hidden=true;t.closest("#wke_src").classList.remove("on")}else{ta.value=wkFromHtml(w);w.hidden=true;ta.hidden=false;t.closest("#wke_src").classList.add("on")}return}
   if(t.closest("#wke_x")){wkEd=null;wkDraw();return}
-  if(t.closest("#wke_s")){try{const r=await api("wiki_save",{id:wkEd.id,title:$("#wke_t").value,cat:$("#wke_c").value,tags:$("#wke_g").value,body:$("#wke_b").value});await wkLoad();wkSetCur(r.id)}catch(er){alert(er.message)}return}
+  if(t.closest("#wke_s")){try{const r=await api("wiki_save",{id:wkEd.id,title:$("#wke_t").value,cat:$("#wke_c").value,tags:$("#wke_g").value,body:wkBody()});await wkLoad();wkSetCur(r.id)}catch(er){alert(er.message)}return}
   if(t.closest("#wke_d")){if(!confirm("Delete this page?"))return;try{await api("wiki_del",{id:wkEd.id});await wkLoad();wkCur=0;wkEd=null;wkDraw()}catch(er){alert(er.message)}return}
   if(t.matches("img[data-wz]")){const z=$("#wkzoom");z.innerHTML=`<img src="${ea(t.src)}">`;z.hidden=false}});
-wkd.addEventListener("change",async e=>{if(e.target.id!=="wke_f")return;const f=e.target.files[0];e.target.value="";if(!f)return;try{const id=await wkImgUp(f),ta=$("#wke_b"),cap=await ask("Caption for this image (optional)","")||"";ta.setRangeText("\n!["+cap.trim()+"](wimg:"+id+")\n",ta.selectionStart,ta.selectionEnd,"end")}catch(er){alert(er.message)}});
+wkd.addEventListener("change",async e=>{if(e.target.id!=="wke_f")return;const f=e.target.files[0];e.target.value="";if(!f)return;try{const id=await wkImgUp(f),cap=(await ask("Caption for this image (optional)",""))||"";wkImgIn(id,cap.trim())}catch(er){alert(er.message)}});
+function wkImgIn(id,cap){const w=$("#wke_w");if(w.hidden){const ta=$("#wke_b");ta.setRangeText("\n!["+cap+"](wimg:"+id+")\n",ta.selectionStart,ta.selectionEnd,"end");return}wkFocus();document.execCommand("insertHTML",false,wkFig(id,cap))}
+wkd.addEventListener("paste",async e=>{const w=e.target.closest&&e.target.closest("#wke_w");if(!w)return;const cd=e.clipboardData;if(!cd)return;const f=[...cd.files||[]].find(x=>/^image\//.test(x.type));e.preventDefault();
+  if(f){try{const id=await wkImgUp(f);wkImgIn(id,"")}catch(er){alert(er.message)}return}document.execCommand("insertText",false,cd.getData("text/plain"))});
+wkd.addEventListener("mousedown",e=>{if(e.target.closest(".wktb2,.wkpal")&&!e.target.closest("input"))e.preventDefault()});
 wkd.addEventListener("toggle",()=>{});wkd.addEventListener("close",()=>{wkEd=null});
 document.addEventListener("click",e=>{const z=$("#wkzoom");if(z&&!z.hidden&&z.contains(e.target))z.hidden=true});
 document.addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("#wkside details")){try{const o=[...document.querySelectorAll("#wkside details[open]")].map(x=>x.dataset.c);localStorage.setItem("tf_wkc",JSON.stringify(o))}catch(x){}}},true);
@@ -2731,7 +2793,7 @@ $("#tlist").addEventListener("change",async e=>{if(!e.target.dataset.role)return
  let tries=0;const kick=()=>{if(me&&me.role){if(me.role!=="guest")open();return}if(++tries<40)setTimeout(kick,500)};setTimeout(kick,1200);
 })();
 load(true);
-const BUILD=371;
+const BUILD=372;
 $("#bld").textContent="Build "+BUILD;$("#bld").onclick=()=>location.reload();$("#ubl").textContent="↻ Build "+BUILD;$("#ubl").onclick=e=>{e.preventDefault();location.reload()};
 function chkBuild(b){const e=$("#bld"),u=$("#ubl");if(u){if(b&&+b!==BUILD){u.textContent="↻ Build "+b+" ready · tap to update";u.style.background="#fff4d6";u.style.color="#7a5200"}else{u.textContent="↻ Build "+BUILD;u.style.background="";u.style.color=""}}if(b&&+b!==BUILD){e.textContent="↻ Build "+b+" ready · tap to update";e.style.background="#fff4d6";e.style.color="#7a5200";e.style.opacity=1}else{e.textContent="Build "+BUILD;e.style.background="";e.style.color="";e.style.opacity=.8}}
 function setLive(ok){const l=$("#live");l.innerHTML=`<span style="color:${ok?"#22c55e":"#9ca3af"};text-shadow:${ok?"0 0 6px #22c55e":"none"}">●</span> ${ok?"Live":"Offline"}`;l.style.color=""}
