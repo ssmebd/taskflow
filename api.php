@@ -1,5 +1,5 @@
 <?php
-const BUILD=372;
+const BUILD=373;
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -1714,6 +1714,17 @@ case 'ot_report': // overtime pay report (admin only): OT hours x (salary / hour
   usort($rows,fn($a,$b)=>strcmp($a['name'],$b['name']));
   $wl=$db->query("SELECT id,name FROM workspaces ORDER BY name")->fetchAll();
   out(['from'=>$f,'to'=>$t,'ws'=>$wsf,'wss'=>$wl,'rows'=>$rows,'totals'=>(object)array_map(fn($x)=>round($x,2),$tot)]);
+case 'eoy_report': // end of year payment (admin only): (monthly salary / 30) x 10 days, salary in force on the chosen date
+  admin();$asof=(string)($in['asof']??'');if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$asof))$asof=date('Y-m-d');
+  $dd=(float)($in['days']??10);$dv=(float)($in['div']??30);if($dd<0||$dd>366||$dv<1||$dv>366)out(['error'=>'Check the days']);
+  $sal=[];foreach($db->query("SELECT user_id,eff_date,amount FROM user_salary ORDER BY eff_date DESC,id DESC")->fetchAll() as $r)$sal[(int)$r['user_id']][]=$r;
+  $pf=[];foreach($db->query("SELECT user_id,designation,currency FROM user_profile")->fetchAll() as $r)$pf[(int)$r['user_id']]=$r;
+  $rows=[];$tot=[];
+  foreach($db->query("SELECT id,name FROM users WHERE active=1 AND role<>'guest' ORDER BY name")->fetchAll() as $u){$i=(int)$u['id'];$p=$pf[$i]??['designation'=>'','currency'=>'BDT'];$cu=preg_match('/^[A-Za-z]{1,8}$/',(string)$p['currency'])?$p['currency']:'BDT';$sv=null;
+    foreach($sal[$i]??[] as $x)if($x['eff_date']<=$asof){$sv=(float)$x['amount'];break;}
+    $a=$sv===null?null:round($sv/$dv*$dd,2);if($a!==null)$tot[$cu]=($tot[$cu]??0)+$a;
+    $rows[]=['id'=>$i,'name'=>$u['name'],'designation'=>$p['designation'],'currency'=>$cu,'salary'=>$sv,'amount'=>$a];}
+  out(['asof'=>$asof,'days'=>$dd,'div'=>$dv,'rows'=>$rows,'totals'=>(object)array_map(fn($x)=>round($x,2),$tot)]);
 case 'up_save':
   admin();$id=(int)($in['id']??0);$q=$db->prepare("SELECT COUNT(*) FROM users WHERE id=?");$q->execute([$id]);if(!(int)$q->fetchColumn())out(['error'=>'User not found']);
   $jd=trim((string)($in['joined']??''));if($jd!==''&&!preg_match('/^\d{4}-\d{2}-\d{2}$/',$jd))out(['error'=>'Joining date is not valid']);
