@@ -1,5 +1,6 @@
 <?php
-const BUILD=373;
+const BUILD=374;
+const LV_ALLOW=10; // casual leave days per year
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
 if(PHP_SAPI==='cli'){$cmd=$argv[1]??'';if($cmd==='remind'){echo rem_run($db,$argv[2]??'',($argv[3]??'')==='force')."\n".sr_run($db)."\n";exit(0);}$r=$cmd==='backup'?bk_run($db):($cmd==='worklog'?wl_run($db):['ok'=>false,'file'=>'','err'=>'Usage: php api.php backup | worklog | remind [am|pm [force]]']);echo ($r['ok']?'OK ':'FAILED ').$r['file'].' '.$r['err']."\n";exit($r['ok']?0:1);}
@@ -688,7 +689,7 @@ function wiki_seed_run($db,$uid){
   return ['n'=>$n,'err'=>''];
 }
 function ensure_schema($db){
-  if(!empty($_SESSION['schema_v48']))return;
+  if(!empty($_SESSION['schema_v49']))return;
   $db->exec("CREATE TABLE IF NOT EXISTS custom_cols(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(60) NOT NULL,ctype VARCHAR(10) NOT NULL DEFAULT 'text',options TEXT NULL,sort_no INT NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   if(!$db->query("SHOW COLUMNS FROM tasks LIKE 'extra'")->fetch())$db->exec("ALTER TABLE tasks ADD extra MEDIUMTEXT NULL");
   $db->exec("CREATE TABLE IF NOT EXISTS workspaces(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(80) NOT NULL,sort_no INT NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -761,7 +762,8 @@ function ensure_schema($db){
   if(!$db->query("SHOW COLUMNS FROM workspaces LIKE 'rlogo'")->fetch())ddl_try($db,"ALTER TABLE workspaces ADD rlogo MEDIUMTEXT NULL");
   try{$q=$db->prepare("SELECT v FROM meta WHERE k='rlogo_asusa'");$q->execute();if(!(int)$q->fetchColumn()){$db->prepare("INSERT INTO meta(k,v) VALUES('rlogo_asusa',1) ON DUPLICATE KEY UPDATE v=1")->execute();
     $db->prepare("UPDATE workspaces SET rlogo=? WHERE name REGEXP 'Allshelter *USA' AND (rlogo IS NULL OR rlogo='')")->execute(['data:image/png;base64,'.sr_rlogo_asusa()]);}}catch(Throwable $e){}
-  $_SESSION['schema_v48']=1;
+  $db->exec("CREATE TABLE IF NOT EXISTS leaves(id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,kind VARCHAR(20) NOT NULL DEFAULT 'casual',from_date DATE NOT NULL,to_date DATE NOT NULL,days DECIMAL(5,1) NOT NULL,reason VARCHAR(500) NOT NULL DEFAULT '',status VARCHAR(12) NOT NULL DEFAULT 'pending',admin_note VARCHAR(500) NOT NULL DEFAULT '',decided_by INT NULL,decided_at DATETIME NULL,created_at DATETIME NOT NULL,KEY u(user_id,from_date),KEY s(status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $_SESSION['schema_v49']=1;
 }
 try{ensure_schema($db);}catch(Throwable $e){out(['error'=>'Database upgrade failed: '.$e->getMessage()]);}
 $q=$db->prepare("SELECT pref_view FROM users WHERE id=?");$q->execute([$uid]);$pv=$q->fetchColumn();$me['pref_view']=in_array($pv,['board','gantt'],true)?$pv:'list';
@@ -1725,6 +1727,45 @@ case 'eoy_report': // end of year payment (admin only): (monthly salary / 30) x 
     $a=$sv===null?null:round($sv/$dv*$dd,2);if($a!==null)$tot[$cu]=($tot[$cu]??0)+$a;
     $rows[]=['id'=>$i,'name'=>$u['name'],'designation'=>$p['designation'],'currency'=>$cu,'salary'=>$sv,'amount'=>$a];}
   out(['asof'=>$asof,'days'=>$dd,'div'=>$dv,'rows'=>$rows,'totals'=>(object)array_map(fn($x)=>round($x,2),$tot)]);
+case 'lv_list': // my leave: balance + history for a year. Admin may pass user=ID.
+  $yr=(int)($in['year']??date('Y'));if($yr<2000||$yr>2100)$yr=(int)date('Y');$tu=$uid;if($me['role']==='admin'&&!empty($in['user']))$tu=(int)$in['user'];
+  $q=$db->prepare("SELECT id,kind,from_date,to_date,days,reason,status,admin_note,decided_at,created_at FROM leaves WHERE user_id=? AND YEAR(from_date)=? ORDER BY from_date DESC,id DESC");$q->execute([$tu,$yr]);$rows=$q->fetchAll();
+  $used=0;$pend=0;foreach($rows as $r){if($r['status']==='approved')$used+=(float)$r['days'];elseif($r['status']==='pending')$pend+=(float)$r['days'];}
+  out(['year'=>$yr,'allow'=>LV_ALLOW,'used'=>$used,'pending'=>$pend,'left'=>LV_ALLOW-$used-$pend,'rows'=>$rows,'pend_all'=>$me['role']==='admin'?(int)$db->query("SELECT COUNT(*) FROM leaves WHERE status='pending'")->fetchColumn():0]);
+case 'lv_apply':
+  $f=(string)($in['from']??'');$t=(string)($in['to']??'');if($t==='')$t=$f;
+  if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$f)||!preg_match('/^\d{4}-\d{2}-\d{2}$/',$t))out(['error'=>'Choose the first and last day of your leave']);
+  if($t<$f)out(['error'=>'The last day is before the first day']);
+  if(substr($f,0,4)!==substr($t,0,4))out(['error'=>'Please apply separately for each year']);
+  $days=(int)((strtotime($t)-strtotime($f))/86400)+1;if(!empty($in['half'])&&$days===1)$days=0.5;
+  if($days>LV_ALLOW)out(['error'=>'More than '.LV_ALLOW.' days is not allowed']);
+  $yr=(int)substr($f,0,4);
+  $q=$db->prepare("SELECT COALESCE(SUM(days),0) FROM leaves WHERE user_id=? AND YEAR(from_date)=? AND status IN('pending','approved')");$q->execute([$uid,$yr]);$have=(float)$q->fetchColumn();
+  if($have+$days>LV_ALLOW)out(['error'=>'Not enough leave. You have '.(LV_ALLOW-$have).' day(s) left for '.$yr]);
+  $q=$db->prepare("SELECT COUNT(*) FROM leaves WHERE user_id=? AND status IN('pending','approved') AND from_date<=? AND to_date>=?");$q->execute([$uid,$t,$f]);if((int)$q->fetchColumn())out(['error'=>'You already have leave on some of these days']);
+  $db->prepare("INSERT INTO leaves(user_id,kind,from_date,to_date,days,reason,status,created_at) VALUES(?,?,?,?,?,?,'pending',NOW())")->execute([$uid,'casual',$f,$t,$days,mb_substr(trim((string)($in['reason']??'')),0,500)]);
+  aud_log($db,$uid,(string)$me['username'],'leave','leave_applied',$f.' to '.$t);out(['ok'=>1]);
+case 'lv_cancel': // own pending request (admin can cancel any)
+  $id=(int)($in['id']??0);$q=$db->prepare("SELECT user_id,status FROM leaves WHERE id=?");$q->execute([$id]);$r=$q->fetch();
+  if(!$r||((int)$r['user_id']!==$uid&&$me['role']!=='admin'))out(['error'=>'Leave not found']);
+  if($r['status']!=='pending'&&$me['role']!=='admin')out(['error'=>'Only a waiting request can be cancelled. Ask the admin.']);
+  $db->prepare("UPDATE leaves SET status='cancelled',decided_by=?,decided_at=NOW() WHERE id=?")->execute([$uid,$id]);out(['ok'=>1]);
+case 'lv_admin': // admin: all requests (status filter) 
+  admin();$st=(string)($in['status']??'pending');$yr=(int)($in['year']??date('Y'));
+  $w="YEAR(l.from_date)=?";$p=[$yr];if($st==='pending'){$w="l.status='pending'";$p=[];}elseif($st!==''&&$st!=='all'){$w.=" AND l.status=?";$p[]=$st;}
+  $q=$db->prepare("SELECT l.id,l.user_id,u.name,l.from_date,l.to_date,l.days,l.reason,l.status,l.admin_note,l.created_at FROM leaves l LEFT JOIN users u ON u.id=l.user_id WHERE $w ORDER BY l.from_date DESC,l.id DESC");$q->execute($p);
+  out(['rows'=>$q->fetchAll()]);
+case 'lv_decide':
+  admin();$id=(int)($in['id']??0);$ok=!empty($in['approve']);$q=$db->prepare("SELECT status FROM leaves WHERE id=?");$q->execute([$id]);$r=$q->fetch();if(!$r)out(['error'=>'Leave not found']);
+  $db->prepare("UPDATE leaves SET status=?,admin_note=?,decided_by=?,decided_at=NOW() WHERE id=?")->execute([$ok?'approved':'rejected',mb_substr(trim((string)($in['note']??'')),0,500),$uid,$id]);
+  aud_log($db,$uid,(string)$me['username'],'leave',$ok?'leave_approved':'leave_rejected','Leave #'.$id);out(['ok'=>1]);
+case 'lv_report': // admin: per member for a year
+  admin();$yr=(int)($in['year']??date('Y'));$by=[];
+  $q=$db->prepare("SELECT user_id,status,SUM(days) d,COUNT(*) c FROM leaves WHERE YEAR(from_date)=? AND status IN('pending','approved') GROUP BY user_id,status");$q->execute([$yr]);
+  foreach($q->fetchAll() as $r)$by[(int)$r['user_id']][$r['status']]=(float)$r['d'];
+  $ls=$db->prepare("SELECT user_id,from_date,to_date,days,status FROM leaves WHERE YEAR(from_date)=? AND status='approved' ORDER BY from_date");$ls->execute([$yr]);$dt=[];foreach($ls->fetchAll() as $r)$dt[(int)$r['user_id']][]=$r;
+  $rows=[];foreach($db->query("SELECT id,name FROM users WHERE active=1 AND role<>'guest' ORDER BY name")->fetchAll() as $u){$i=(int)$u['id'];$ap=$by[$i]['approved']??0;$pd=$by[$i]['pending']??0;$rows[]=['id'=>$i,'name'=>$u['name'],'allow'=>LV_ALLOW,'approved'=>$ap,'pending'=>$pd,'left'=>LV_ALLOW-$ap-$pd,'dates'=>$dt[$i]??[]];}
+  out(['year'=>$yr,'rows'=>$rows]);
 case 'up_save':
   admin();$id=(int)($in['id']??0);$q=$db->prepare("SELECT COUNT(*) FROM users WHERE id=?");$q->execute([$id]);if(!(int)$q->fetchColumn())out(['error'=>'User not found']);
   $jd=trim((string)($in['joined']??''));if($jd!==''&&!preg_match('/^\d{4}-\d{2}-\d{2}$/',$jd))out(['error'=>'Joining date is not valid']);
