@@ -1,5 +1,5 @@
 <?php
-const BUILD=374;
+const BUILD=375;
 const LV_ALLOW=10; // casual leave days per year
 require 'config.php';require 'remember.php';
 header('Content-Type: application/json');
@@ -1721,11 +1721,11 @@ case 'eoy_report': // end of year payment (admin only): (monthly salary / 30) x 
   $dd=(float)($in['days']??10);$dv=(float)($in['div']??30);if($dd<0||$dd>366||$dv<1||$dv>366)out(['error'=>'Check the days']);
   $sal=[];foreach($db->query("SELECT user_id,eff_date,amount FROM user_salary ORDER BY eff_date DESC,id DESC")->fetchAll() as $r)$sal[(int)$r['user_id']][]=$r;
   $pf=[];foreach($db->query("SELECT user_id,designation,currency FROM user_profile")->fetchAll() as $r)$pf[(int)$r['user_id']]=$r;
-  $rows=[];$tot=[];
+  $rows=[];$tot=[];$lvu=[];$lq=$db->prepare("SELECT user_id,SUM(days) d FROM leaves WHERE YEAR(from_date)=? AND status='approved' GROUP BY user_id");$lq->execute([(int)substr($asof,0,4)]);foreach($lq->fetchAll() as $r)$lvu[(int)$r['user_id']]=(float)$r['d'];
   foreach($db->query("SELECT id,name FROM users WHERE active=1 AND role<>'guest' ORDER BY name")->fetchAll() as $u){$i=(int)$u['id'];$p=$pf[$i]??['designation'=>'','currency'=>'BDT'];$cu=preg_match('/^[A-Za-z]{1,8}$/',(string)$p['currency'])?$p['currency']:'BDT';$sv=null;
     foreach($sal[$i]??[] as $x)if($x['eff_date']<=$asof){$sv=(float)$x['amount'];break;}
-    $a=$sv===null?null:round($sv/$dv*$dd,2);if($a!==null)$tot[$cu]=($tot[$cu]??0)+$a;
-    $rows[]=['id'=>$i,'name'=>$u['name'],'designation'=>$p['designation'],'currency'=>$cu,'salary'=>$sv,'amount'=>$a];}
+    $a=$sv===null?null:round($sv/$dv*$dd,2);$lt=$lvu[$i]??0;$ul=max(0,LV_ALLOW-$lt);$lc=$sv===null?null:round($sv/$dv*$ul,2);$tt=$a===null?null:round($a+$lc,2);if($tt!==null)$tot[$cu]=($tot[$cu]??0)+$tt;
+    $rows[]=['id'=>$i,'name'=>$u['name'],'designation'=>$p['designation'],'currency'=>$cu,'salary'=>$sv,'amount'=>$a,'leave_taken'=>$lt,'leave_left'=>$ul,'leave_cash'=>$lc,'total'=>$tt];}
   out(['asof'=>$asof,'days'=>$dd,'div'=>$dv,'rows'=>$rows,'totals'=>(object)array_map(fn($x)=>round($x,2),$tot)]);
 case 'lv_list': // my leave: balance + history for a year. Admin may pass user=ID.
   $yr=(int)($in['year']??date('Y'));if($yr<2000||$yr>2100)$yr=(int)date('Y');$tu=$uid;if($me['role']==='admin'&&!empty($in['user']))$tu=(int)$in['user'];
